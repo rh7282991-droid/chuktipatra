@@ -1,23 +1,10 @@
 import Link from "next/link";
-import { ActivityFeed, type ActivityRow } from "@/components/activity";
-import { StatStrip, stageTone } from "@/components/crm-ui";
-import {
-  IconArrowRight,
-  IconChat,
-  IconCheck,
-  IconCheckCircle,
-  IconClock,
-  IconPlus,
-  IconReceipt,
-  IconTrend,
-  IconUsers,
-  IconWallet,
-} from "@/components/icons";
-import { TaskItem, type TaskRow } from "@/components/tasks";
-import { DEAL_STAGES, formatTotals, sumByCurrency } from "@/lib/crm";
-import { formatMoney } from "@/lib/format";
+import { StatStrip } from "@/components/crm-ui";
+import { IncomeChart, StatusChart, type MonthPoint, type StatusRow } from "@/components/dashboard-charts";
+import { IconCheck, IconClock, IconPlus, IconReceipt, IconTrend, IconUsers, IconWallet } from "@/components/icons";
+import { formatTotals, sumByCurrency } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
-import { daysBetween, invoiceRef, invoiceState, summarize, todayISO } from "@/lib/invoices";
+import { invoiceState, summarize, todayISO } from "@/lib/invoices";
 import { proposalState } from "@/lib/proposals";
 import { createClient } from "@/lib/supabase/server";
 import type { Currency, DealStage, Invoice, Proposal } from "@/lib/types";
@@ -32,7 +19,7 @@ const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g
 export default async function DashboardPage() {
   const { lang, t } = await getDict();
   const supabase = await createClient();
-  const [contractsRes, profileRes, clientsRes, dealsRes, tasksRes, activityRes, invoicesRes, proposalsRes] = await Promise.all([
+  const [contractsRes, profileRes, clientsRes, dealsRes, tasksRes, invoicesRes, proposalsRes] = await Promise.all([
     supabase
       .from("contracts")
       .select("id, project_name, client_name, total_amount, currency, status")
@@ -40,17 +27,7 @@ export default async function DashboardPage() {
     supabase.from("profiles").select("full_name, business_name").maybeSingle<{ full_name: string | null; business_name: string | null }>(),
     supabase.from("clients").select("id", { count: "exact", head: true }),
     supabase.from("deals").select("value, currency, stage"),
-    supabase
-      .from("tasks")
-      .select("id, title, due_date, done, client:clients(id, name)")
-      .eq("done", false)
-      .order("due_date", { ascending: true, nullsFirst: false })
-      .limit(6),
-    supabase
-      .from("activities")
-      .select("id, kind, body, created_at, client:clients(id, name)")
-      .order("created_at", { ascending: false })
-      .limit(6),
+    supabase.from("tasks").select("id", { count: "exact", head: true }).eq("done", false),
     supabase.from("invoices").select("id, number, client_name, total, currency, status, due_date, paid_at"),
     supabase.from("proposals").select("id, title, client_name, total, currency, status, valid_until").order("sent_at", { ascending: false }),
   ]);
@@ -65,8 +42,7 @@ export default async function DashboardPage() {
 
   const contracts = (contractsRes.data ?? []) as ContractRow[];
   const deals = (dealsRes.data ?? []) as { value: number; currency: Currency; stage: DealStage }[];
-  const tasks = (tasksRes.data ?? []) as unknown as TaskRow[];
-  const activity = (activityRes.data ?? []) as unknown as ActivityRow[];
+  const openTasks = tasksRes.count ?? 0;
   const invoices = (invoicesRes.data ?? []) as InvoiceRow[];
   const proposals = (proposalsRes.data ?? []) as ProposalRow[];
   const clientCount = clientsRes.count ?? 0;
@@ -84,46 +60,6 @@ export default async function DashboardPage() {
   const overdue = invoices.filter((i) => invoiceState(i, today) === "overdue").sort((a, b) => a.due_date.localeCompare(b.due_date));
   const waitingProposals = proposals.filter((p) => proposalState(p, today) === "sent");
   const waitingContracts = contracts.filter((x) => x.status === "sent");
-  const drafts = contracts.filter((x) => x.status === "draft");
-
-  const attention = [
-    ...overdue.map((i) => ({
-      key: `i${i.id}`,
-      href: `/invoices/${i.id}`,
-      kind: h.kindOverdue,
-      tone: "bg-seal-50 text-seal-700 ring-seal-100",
-      title: i.client_name,
-      sub: `${invoiceRef(i.number)} · ${fill(h.daysLate, { n: num(daysBetween(i.due_date, today)) })}`,
-      amount: formatMoney(i.total, i.currency),
-    })),
-    ...waitingProposals.map((p) => ({
-      key: `p${p.id}`,
-      href: `/proposals/${p.id}`,
-      kind: h.kindProposal,
-      tone: "bg-amber-50 text-amber-800 ring-amber-200",
-      title: p.title,
-      sub: p.client_name,
-      amount: formatMoney(Number(p.total), p.currency),
-    })),
-    ...waitingContracts.map((x) => ({
-      key: `c${x.id}`,
-      href: `/contracts/${x.id}`,
-      kind: h.kindContract,
-      tone: "bg-sky-50 text-sky-800 ring-sky-200",
-      title: x.project_name,
-      sub: x.client_name,
-      amount: Number(x.total_amount) > 0 ? formatMoney(x.total_amount, x.currency) : "",
-    })),
-    ...drafts.slice(0, 2).map((x) => ({
-      key: `d${x.id}`,
-      href: `/contracts/${x.id}`,
-      kind: h.kindDraft,
-      tone: "bg-paper-dark text-slate-600 ring-line",
-      title: x.project_name,
-      sub: x.client_name,
-      amount: Number(x.total_amount) > 0 ? formatMoney(x.total_amount, x.currency) : "",
-    })),
-  ].slice(0, 7);
 
   // ---- Getting started ----
   const setupDone = [
@@ -132,9 +68,7 @@ export default async function DashboardPage() {
     proposals.some((p) => p.status !== "draft"),
     invoices.length > 0,
   ];
-  const setupHrefs = ["/settings", "/clients/new", "/proposals/new", "/invoices/new"];
   const doneCount = setupDone.filter(Boolean).length;
-  const showSetup = doneCount < setupDone.length;
   const isNew = doneCount <= 1 && contracts.length === 0 && invoices.length === 0;
 
   // One honest sentence about the day, most urgent first.
@@ -145,8 +79,8 @@ export default async function DashboardPage() {
       ? plural(h.sumOverdue, overdue.length)
       : waitingCount
         ? plural(h.sumWaiting, waitingCount)
-        : tasks.length
-          ? plural(h.sumTasks, tasks.length)
+        : openTasks
+          ? plural(h.sumTasks, openTasks)
           : h.sumQuiet;
 
   const stats = [
@@ -184,8 +118,54 @@ export default async function DashboardPage() {
     },
   ];
 
-  const stageCounts = DEAL_STAGES.map((s) => ({ stage: s, n: deals.filter((d) => d.stage === s).length }));
-  const totalDeals = deals.length || 1;
+  // ---- Charts ----
+  // Income per month, last 6 months, in the currency most of the money came in.
+  const paid = invoices.filter((i) => i.status === "paid" && i.paid_at);
+  const paidBy = sumByCurrency(paid.map((i) => ({ value: Number(i.total), currency: i.currency })));
+  const currency: Currency = (paidBy.USD ?? 0) > (paidBy.BDT ?? 0) ? "USD" : "BDT";
+  const [year, month] = today.split("-").map(Number);
+  const months: MonthPoint[] = Array.from({ length: 6 }, (_, k) => {
+    const d = new Date(Date.UTC(year, month - 1 - (5 - k), 1));
+    const key = d.toISOString().slice(0, 7);
+    return {
+      label: d.toLocaleDateString(locale, { month: "short", timeZone: "UTC" }),
+      full: d.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" }),
+      value: paid.filter((i) => i.currency === currency && i.paid_at!.slice(0, 7) === key).reduce((sum, i) => sum + Number(i.total), 0),
+    };
+  });
+
+  const invoiceRows: StatusRow[] = (
+    [
+      ["paid", "bg-brand-500"],
+      ["unpaid", "bg-amber-400"],
+      ["overdue", "bg-seal-500"],
+    ] as const
+  ).map(([state, bar]) => {
+    const list = invoices.filter((i) => invoiceState(i, today) === state);
+    return {
+      key: state,
+      label: ti.state[state],
+      count: list.length,
+      amount: list.length ? formatTotals(sumByCurrency(list.map((i) => ({ value: Number(i.total), currency: i.currency })))) : undefined,
+      bar,
+    };
+  });
+
+  const tp = t.proposals.state;
+  const proposalRows: StatusRow[] = (
+    [
+      ["draft", "bg-slate-400"],
+      ["sent", "bg-sky-500"],
+      ["accepted", "bg-brand-500"],
+      ["declined", "bg-seal-500"],
+      ["expired", "bg-amber-400"],
+    ] as const
+  ).map(([state, bar]) => ({
+    key: state,
+    label: tp[state],
+    count: proposals.filter((x) => proposalState(x, today) === state).length,
+    bar,
+  }));
 
   return (
     <div className="space-y-8">
@@ -217,160 +197,21 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      {/* Getting started, until all four are done */}
-      {showSetup && (
-        <section className="card p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
-            <h2 className="text-[15px] font-semibold text-ink">{h.setupTitle}</h2>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-500 tabular-nums">
-                {fill(h.setupProgress, { done: num(doneCount), total: num(setupDone.length) })}
-              </span>
-              <span className="h-1.5 w-28 overflow-hidden rounded-full bg-paper-dark">
-                <span className="block h-full rounded-full bg-brand-600" style={{ width: `${(doneCount / setupDone.length) * 100}%` }} />
-              </span>
-            </div>
-          </div>
-          <ol className="grid divide-y divide-line sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            {h.setup.map((s, i) => {
-              const done = setupDone[i];
-              return (
-                <li key={s.title} className="flex gap-3 px-5 py-5 sm:px-6">
-                  <span
-                    className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums ${
-                      done ? "bg-brand-600 text-white" : "text-slate-500 ring-1 ring-slate-300"
-                    }`}
-                  >
-                    {done ? <IconCheck size={13} strokeWidth={2.6} /> : num(i + 1)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className={`text-sm font-semibold ${done ? "text-slate-400 line-through decoration-slate-300" : "text-ink"}`}>{s.title}</p>
-                    <p className="mt-1 text-[13px] leading-relaxed text-slate-500">{s.text}</p>
-                    {done ? (
-                      <p className="mt-2.5 text-[13px] font-medium text-brand-700">{h.setupDone}</p>
-                    ) : (
-                      <Link href={setupHrefs[i]} className="mt-2.5 inline-flex items-center gap-1 text-[13px] font-semibold text-ink hover:text-brand-700">
-                        {s.cta}
-                        <IconArrowRight size={13} />
-                      </Link>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-
       {/* Money */}
       <StatStrip items={stats} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
-        <div className="space-y-6">
-          {/* Needs attention */}
-          <section className="card p-0">
-            <div className="flex items-center justify-between border-b border-line px-5 py-4 sm:px-6">
-              <h2 className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
-                <span className="grid size-7 place-items-center rounded-lg bg-amber-50 text-amber-700 ring-1 ring-amber-100 ring-inset">
-                  <IconClock size={15} />
-                </span>
-                {h.attention}
-              </h2>
-              {attention.length > 0 && <span className="text-sm text-slate-400 tabular-nums">{num(attention.length)}</span>}
-            </div>
-            {attention.length === 0 ? (
-              <p className="px-6 py-10 text-center text-sm leading-relaxed text-slate-500">{h.attentionEmpty}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {attention.map((a) => (
-                  <li key={a.key}>
-                    <Link href={a.href} className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-paper sm:px-6">
-                      <span className={`hidden w-36 shrink-0 sm:block`}>
-                        <span className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${a.tone}`}>{a.kind}</span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-ink">{a.title}</span>
-                        <span className="block truncate text-[13px] text-slate-500">
-                          <span className="sm:hidden">{a.kind} · </span>
-                          {a.sub}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-sm font-semibold text-ink tabular-nums">{a.amount}</span>
-                      <IconArrowRight size={14} className="shrink-0 text-slate-300 transition-colors group-hover:text-slate-500" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Pipeline */}
-          <section className="card">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
-                <span className="grid size-7 place-items-center rounded-lg bg-violet-50 text-violet-700 ring-1 ring-violet-100 ring-inset">
-                  <IconTrend size={15} />
-                </span>
-                {c.pipeline.title}
-              </h2>
-              <Link href="/pipeline" className="text-sm font-medium text-slate-500 hover:text-ink">
-                {c.viewAll} →
-              </Link>
-            </div>
-            <div className="mt-4 flex h-2 gap-0.5 overflow-hidden rounded-full bg-paper-dark">
-              {deals.length > 0 &&
-                stageCounts
-                  .filter((s) => s.n > 0)
-                  .map((s) => <span key={s.stage} className={stageTone[s.stage].bar} style={{ width: `${(s.n / totalDeals) * 100}%` }} />)}
-            </div>
-            <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
-              {stageCounts.map((s) => (
-                <li key={s.stage}>
-                  <p className="flex items-center gap-1.5 text-[13px] text-slate-500">
-                    <span className={`size-2 rounded-full ${stageTone[s.stage].dot}`} />
-                    {c.stages[s.stage]}
-                  </p>
-                  <p className="mt-0.5 text-xl font-semibold text-ink tabular-nums">{num(s.n)}</p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
-        <div className="space-y-6">
-          <section className="card p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2.5 text-[15px] font-semibold text-ink">
-                <span className="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100 ring-inset">
-                  <IconCheckCircle size={15} />
-                </span>
-                {c.upcomingTasks}
-              </h2>
-              <Link href="/tasks" className="text-sm font-medium text-slate-500 hover:text-ink">
-                {c.viewAll} →
-              </Link>
-            </div>
-            {tasks.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">{c.noTasks}</p>
-            ) : (
-              <ul className="mt-1 divide-y divide-line">
-                {tasks.map((task) => (
-                  <TaskItem key={task.id} task={task} today={today} locale={locale} labels={c.tasks} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="card p-5">
-            <h2 className="mb-4 flex items-center gap-2.5 text-[15px] font-semibold text-ink">
-              <span className="grid size-7 place-items-center rounded-lg bg-sky-50 text-sky-700 ring-1 ring-sky-100 ring-inset">
-                <IconChat size={15} />
-              </span>
-              {c.recentActivity}
-            </h2>
-            <ActivityFeed items={activity} kinds={c.kinds} locale={locale} empty={c.noActivity} showClient />
-          </section>
-        </div>
+      {/* Charts */}
+      <IncomeChart
+        title={h.chartIncome}
+        hint={h.chartIncomeHint}
+        points={months}
+        currency={currency}
+        locale={locale}
+        empty={h.chartIncomeEmpty}
+      />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+        <StatusChart title={h.chartInvoices} rows={invoiceRows} empty={h.chartEmpty} />
+        <StatusChart title={h.chartProposals} rows={proposalRows} empty={h.chartEmpty} />
       </div>
     </div>
   );
