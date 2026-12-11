@@ -223,6 +223,15 @@ export async function saveSettings(_prev: CrmState, formData: FormData): Promise
     console.error(error);
     return { error: t.errors.generic };
   }
+
+  // Profile picture: its own update, so the rest still saves before migration 0012 adds the column.
+  const avatar = parseLogo(String(formData.get("avatar") ?? ""));
+  if (avatar === "invalid") return { error: t.crm.settings.badLogo };
+  const { error: avatarError } = await supabase.from("profiles").update({ avatar }).eq("id", user.id);
+  if (avatarError) {
+    console.error(avatarError);
+    if (avatar) return { error: t.errors.generic };
+  }
   revalidatePath("/", "layout");
   return { ok: true };
 }

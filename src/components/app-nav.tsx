@@ -114,7 +114,8 @@ export function SideNav({ labels, openTasks, overdue }: { labels: NavLabels } & 
   const counts = { openTasks, overdue };
   return (
     <nav aria-label="App" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 space-y-5 overflow-y-auto">
+      {/* Scrolls on short screens, without a visible scrollbar (no arrows). */}
+      <div className="flex-1 space-y-5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map((g, i) => (
           <div key={i}>
             {g.label && (

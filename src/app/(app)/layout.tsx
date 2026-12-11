@@ -15,7 +15,7 @@ type Me = { full_name: string | null; business_name: string | null; email: strin
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { lang, t } = await getDict();
   const supabase = await createClient();
-  const [{ count }, { count: overdue }, { data: me }] = await Promise.all([
+  const [{ count }, { count: overdue }, { data: me }, { data: pic }] = await Promise.all([
     supabase.from("tasks").select("id", { count: "exact", head: true }).eq("done", false),
     supabase
       .from("invoices")
@@ -23,6 +23,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       .eq("status", "unpaid")
       .lt("due_date", todayISO()),
     supabase.from("profiles").select("full_name, business_name, email").maybeSingle<Me>(),
+    // Separate, so a missing column (before migration 0012) never hides the name.
+    supabase.from("profiles").select("avatar").maybeSingle<{ avatar: string | null }>(),
   ]);
 
   const labels: NavLabels = {
@@ -54,9 +56,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <div className="mt-3 border-t border-line pt-3">
           <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold tracking-wide text-paper">
-              {initials(name)}
-            </span>
+            {pic?.avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element -- small data URL
+              <img src={pic.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover ring-1 ring-line" />
+            ) : (
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold tracking-wide text-paper">
+                {initials(name)}
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-[13px] leading-tight font-semibold text-ink">{name}</p>
               {sub && sub !== name && <p className="truncate text-xs leading-tight text-slate-500">{sub}</p>}

@@ -113,6 +113,10 @@ export interface ComposerLabels {
   quickWeek: string;
   pickDate: string;
   noClient: string;
+  forWhom: string;
+  pickClient: string;
+  clearClient: string;
+  addClient: string;
   add: string;
   tryLabel: string;
 }
@@ -138,11 +142,14 @@ export function TaskComposer({
   const dateRef = useRef<HTMLInputElement>(null);
   const [due, setDue] = useState("");
   const [title, setTitle] = useState("");
+  const [clientId, setClientId] = useState("");
+  const clientName = clients.find((c) => c.id === clientId)?.name;
 
   useEffect(() => {
     if (state.ok) {
       setTitle("");
       setDue("");
+      setClientId("");
       titleRef.current?.focus();
     }
   }, [state]);
@@ -207,10 +214,35 @@ export function TaskComposer({
 
           <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
 
-          {clients.length > 0 && (
-            <label className="relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-slate-600 ring-1 ring-inset ring-line hover:bg-paper">
+          {/* Optional: which client this task is for */}
+          <span className="mr-1 text-xs font-medium text-slate-400">{labels.forWhom}</span>
+          <input type="hidden" name="client_id" value={clientId} />
+          {clients.length > 0 ? (
+            <span className={`${chip(Boolean(clientId))} relative pr-2`}>
               <IconUsers size={14} />
-              <select name="client_id" defaultValue="" className="max-w-40 cursor-pointer appearance-none bg-transparent pr-1 outline-none">
+              <span className="max-w-44 truncate">{clientName ?? labels.pickClient}</span>
+              {clientId ? (
+                <button
+                  type="button"
+                  onClick={() => setClientId("")}
+                  aria-label={labels.clearClient}
+                  title={labels.clearClient}
+                  className="relative z-10 -mr-0.5 grid size-5 place-items-center rounded-full text-white/80 hover:bg-white/20 hover:text-white"
+                >
+                  ×
+                </button>
+              ) : (
+                <svg viewBox="0 0 12 12" className="size-3 text-slate-400" aria-hidden>
+                  <path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+              {/* The real picker sits over the chip (not over the clear button). */}
+              <select
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+                aria-label={labels.pickClient}
+                className={`absolute inset-y-0 left-0 cursor-pointer opacity-0 ${clientId ? "right-7" : "right-0"}`}
+              >
                 <option value="">{labels.noClient}</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -218,7 +250,11 @@ export function TaskComposer({
                   </option>
                 ))}
               </select>
-            </label>
+            </span>
+          ) : (
+            <Link href="/clients/new" className={chip(false)}>
+              {labels.addClient}
+            </Link>
           )}
 
           <button disabled={pending || !title.trim()} className="btn-primary ml-auto h-8 px-3.5 py-0 text-[13px] disabled:opacity-40">

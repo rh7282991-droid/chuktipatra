@@ -39,7 +39,41 @@ async function toLogoDataUrl(file: File): Promise<string> {
   }
 }
 
-export function SettingsForm({ initial, t }: { initial: Branding; t: Dict["crm"]["settings"] }) {
+/** Crops an image to a centred square of 256 px and returns a JPEG data URL (profile picture). */
+async function toAvatarDataUrl(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = url;
+    });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 256, 256);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function SettingsForm({
+  initial,
+  initialAvatar,
+  t,
+}: {
+  initial: Branding;
+  initialAvatar: string | null;
+  t: Dict["crm"]["settings"];
+}) {
+  const [avatar, setAvatar] = useState<string | null>(initialAvatar);
+  const [avatarError, setAvatarError] = useState(false);
+  const avatarRef = useRef<HTMLInputElement>(null);
   const [state, action, pending] = useActionState<CrmState, FormData>(saveSettings, {});
   const [b, setB] = useState<Branding>(initial);
   const [logoError, setLogoError] = useState(false);
@@ -122,6 +156,46 @@ export function SettingsForm({ initial, t }: { initial: Branding; t: Dict["crm"]
 
         <section className="card space-y-4 p-5 sm:p-6">
           <h2 className="font-display text-lg font-bold">{t.profile}</h2>
+          <div>
+            <span className="label">{t.avatar}</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-ink text-sm font-semibold text-paper">
+                {avatar ? <img src={avatar} alt="" className="size-full object-cover" /> : (b.full_name.trim()[0] ?? "?").toUpperCase()}
+              </div>
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => avatarRef.current?.click()} className="btn-secondary px-4 py-2 text-sm">
+                    {t.uploadAvatar}
+                  </button>
+                  {avatar && (
+                    <button type="button" onClick={() => setAvatar(null)} className="btn-ghost px-3 py-2 text-sm text-seal-700">
+                      {t.removeAvatar}
+                    </button>
+                  )}
+                </div>
+                <p className="hint">{t.avatarHint}</p>
+                {avatarError && <p className="text-sm text-seal-700">{t.badLogo}</p>}
+              </div>
+              <input
+                ref={avatarRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  try {
+                    setAvatar(await toAvatarDataUrl(file));
+                    setAvatarError(false);
+                  } catch {
+                    setAvatarError(true);
+                  }
+                }}
+              />
+              <input type="hidden" name="avatar" value={avatar ?? ""} />
+            </div>
+          </div>
           <div>
             <label className="label" htmlFor="s-name">Full name <span className="text-seal-600">*</span></label>
             <input id="s-name" name="full_name" required value={b.full_name} onChange={set("full_name")} maxLength={200} className="input" />
