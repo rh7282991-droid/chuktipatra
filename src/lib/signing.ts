@@ -52,8 +52,17 @@ export async function requestFingerprint() {
   return { ip, userAgent: h.get("user-agent") };
 }
 
+/**
+ * Public address used in links we hand out (signing, proposals, invoices,
+ * emails). NEXT_PUBLIC_SITE_URL wins, except a leftover localhost value on a
+ * deployed site: then Vercel's own production domain is used instead.
+ */
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const isLocal = !env || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env);
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  if (isLocal && process.env.VERCEL && vercelHost) return `https://${vercelHost}`.replace(/\/$/, "");
+  return (env || "http://localhost:3000").replace(/\/$/, "");
 }
 
 export function signLink(token: string): string {

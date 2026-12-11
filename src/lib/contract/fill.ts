@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatDate, formatMoney } from "@/lib/format";
+import { siteUrl } from "@/lib/signing";
 import type { Currency, Milestone } from "@/lib/types";
 import { renderTemplate, type TemplateValues } from "./template";
 
@@ -132,7 +133,7 @@ async function askLlmForBlanks(input: ContractInput): Promise<Blanks | null> {
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       "Content-Type": "application/json",
       // Optional OpenRouter attribution headers.
-      "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+      "HTTP-Referer": siteUrl(),
       "X-Title": "Chuktipatra",
     },
     body: JSON.stringify({
