@@ -1,0 +1,233 @@
+/**
+ * Free-form contract document made by the freelancer in the designer.
+ * Stored as JSON in contracts.doc and rendered the same way on the web
+ * (src/components/doc/doc-view.tsx) and in the PDF (src/lib/pdf/doc-pdf.tsx).
+ * Sizes are CSS pixels on an A4 page 794 px wide.
+ */
+
+export const DOC_FONTS = [
+  { id: "noto-sans", label: "Noto Sans", script: "latin" },
+  { id: "inter", label: "Inter", script: "latin" },
+  { id: "poppins", label: "Poppins", script: "latin" },
+  { id: "montserrat", label: "Montserrat", script: "latin" },
+  { id: "playfair-display", label: "Playfair Display", script: "latin" },
+  { id: "merriweather", label: "Merriweather", script: "latin" },
+  { id: "lora", label: "Lora", script: "latin" },
+  { id: "source-serif", label: "Source Serif", script: "latin" },
+  { id: "roboto-slab", label: "Roboto Slab", script: "latin" },
+  { id: "dancing-script", label: "Dancing Script", script: "latin" },
+  // Bengali fonts are only those the PDF engine shapes correctly (conjuncts
+  // such as ক্ত, স্প, ক্ষ). Noto Sans Bengali is left out: its PDF output breaks.
+  { id: "hind-siliguri", label: "হিন্দ শিলিগুড়ি", script: "bengali" },
+  { id: "noto-serif-bengali", label: "নোটো সেরিফ বাংলা", script: "bengali" },
+  { id: "tiro-bangla", label: "তিরো বাংলা", script: "bengali" },
+  { id: "baloo-da-2", label: "বালু দা", script: "bengali" },
+] as const;
+
+export type FontId = (typeof DOC_FONTS)[number]["id"];
+export const FONT_IDS = DOC_FONTS.map((f) => f.id) as FontId[];
+
+/** Font for Bengali letters inside a Latin font, and for Latin letters inside a Bengali one. */
+export const BENGALI_FALLBACK: FontId = "hind-siliguri";
+export const LATIN_FALLBACK: FontId = "noto-sans";
+
+export function docFont(id: string | undefined) {
+  return DOC_FONTS.find((x) => x.id === id) ?? DOC_FONTS[0];
+}
+
+/** CSS font stack: the chosen font, then a font for the other script. */
+export function fontStack(id: FontId): string {
+  const f = docFont(id);
+  const fallback = f.script === "bengali" ? LATIN_FALLBACK : BENGALI_FALLBACK;
+  return `"doc-${f.id}", "doc-${fallback}", sans-serif`;
+}
+
+export type Align = "left" | "center" | "right" | "justify";
+
+export interface BlockStyle {
+  font?: FontId;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  uppercase?: boolean;
+  align?: Align;
+  color?: string;
+  bg?: string;
+  padding?: number;
+  radius?: number;
+  borderWidth?: number;
+  borderColor?: string;
+  lineHeight?: number;
+  letterSpacing?: number;
+}
+
+interface Base {
+  id: string;
+  style: BlockStyle;
+}
+export type HeadingBlock = Base & { type: "heading"; text: string };
+export type TextBlock = Base & { type: "text"; text: string };
+export type ListBlock = Base & { type: "list"; items: string[]; ordered: boolean };
+export type TableBlock = Base & { type: "table"; rows: [string, string][] };
+export type ImageBlock = Base & { type: "image"; src: string; width: number };
+export type DividerBlock = Base & { type: "divider"; lineStyle: "solid" | "dashed" | "dotted"; width: number };
+export type SpacerBlock = Base & { type: "spacer"; height: number };
+export type SignaturesBlock = Base & { type: "signatures"; leftLabel: string; rightLabel: string };
+/** Invoices only: the invoice's lines and total, filled in from the invoice's data. */
+export type ItemsBlock = Base & {
+  type: "items";
+  descLabel: string;
+  amountLabel: string;
+  totalLabel: string;
+  /** Colour of the header rule and the total box. */
+  accent: string;
+};
+
+export type Block =
+  | HeadingBlock
+  | TextBlock
+  | ListBlock
+  | TableBlock
+  | ImageBlock
+  | DividerBlock
+  | SpacerBlock
+  | SignaturesBlock
+  | ItemsBlock;
+export type BlockType = Block["type"];
+
+/** What a document is for: contracts are signed; invoices and proposals carry live data
+ *  (price lines and {{fields}}). */
+export type DocKind = "contract" | "invoice" | "proposal";
+
+/** Invoices and proposals have an items block and {{fields}}; contracts have signatures. */
+export const hasLiveData = (kind: DocKind) => kind !== "contract";
+
+/** Live values for an invoice or proposal document: its lines, and the {{field}} placeholders. */
+export interface InvoiceData {
+  items: { description: string; amount: number }[];
+  currency: "BDT" | "USD";
+  total: number;
+  fields: Record<string, string>;
+}
+
+const FIELD_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;
+
+/** Replaces {{field}} placeholders with the invoice's values; unknown ones stay as typed. */
+export function fillFields(text: string, data?: InvoiceData | null): string {
+  if (!data || !text.includes("{{")) return text;
+  return text
+    .split("\n")
+    .flatMap((line) => {
+      if (!line.includes("{{")) return [line];
+      let emptied = false;
+      const filled = line.replace(FIELD_RE, (m, key: string) => {
+        const v = data.fields[key];
+        if (v === undefined) return m;
+        if (!v.trim()) emptied = true;
+        return v;
+      });
+      if (!emptied) return [filled];
+      // A field was empty (e.g. no phone number): drop the separators it leaves behind,
+      // and the whole line if nothing is left on it.
+      const tidy = filled
+        .replace(/(\s*[·|•,]\s*){2,}/g, "  ·  ")
+        .replace(/^[\s·|•,]+|[\s·|•,:]+$/g, "");
+      return tidy ? [tidy] : [];
+    })
+    .join("\n");
+}
+
+export interface PageStyle {
+  bg: string;
+  color: string;
+  font: FontId;
+  size: number;
+  padding: number;
+}
+
+export interface Doc {
+  v: 1;
+  page: PageStyle;
+  blocks: Block[];
+}
+
+export const PAGE_WIDTH = 794;
+
+export function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+export function emptyDoc(kind: DocKind = "contract"): Doc {
+  return {
+    v: 1,
+    page: { bg: "#ffffff", color: "#1f2937", font: "noto-sans", size: 15, padding: 56 },
+    blocks: [newBlock(hasLiveData(kind) ? "items" : "signatures")],
+  };
+}
+
+export function newBlock(type: BlockType, src = ""): Block {
+  const id = uid();
+  switch (type) {
+    case "heading":
+      return { id, type, text: "", style: { size: 28, bold: true, lineHeight: 1.25 } };
+    case "text":
+      return { id, type, text: "", style: { lineHeight: 1.6 } };
+    case "list":
+      return { id, type, items: [""], ordered: false, style: { lineHeight: 1.6 } };
+    case "table":
+      return { id, type, rows: [["", ""], ["", ""]], style: { borderWidth: 1, borderColor: "#d1d5db", padding: 8 } };
+    case "image":
+      return { id, type, src, width: 40, style: { align: "left", radius: 0 } };
+    case "divider":
+      return { id, type, lineStyle: "solid", width: 100, style: { color: "#d1d5db", borderWidth: 1 } };
+    case "spacer":
+      return { id, type, height: 32, style: {} };
+    case "signatures":
+      return { id, type, leftLabel: "Freelancer", rightLabel: "Client", style: {} };
+    case "items":
+      return {
+        id,
+        type,
+        descLabel: "Description",
+        amountLabel: "Amount",
+        totalLabel: "Total due",
+        accent: "#006a4e",
+        style: {},
+      };
+  }
+}
+
+/** Plain text of the document (search, e-mail previews, fallback). */
+export function docPlainText(doc: Doc): string {
+  const out: string[] = [];
+  for (const b of doc.blocks) {
+    if (b.type === "heading" || b.type === "text") out.push(b.text);
+    else if (b.type === "list") b.items.forEach((it, i) => out.push(`${b.ordered ? `${i + 1}.` : "-"} ${it}`));
+    else if (b.type === "table") b.rows.forEach(([k, v]) => out.push(`${k}: ${v}`));
+    else if (b.type === "signatures") out.push(`[Signatures: ${b.leftLabel} / ${b.rightLabel}]`);
+    else if (b.type === "items") out.push("[Invoice items]");
+  }
+  return out.join("\n").trim();
+}
+
+/** JSON with sorted keys, so the same document always hashes the same. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .filter((k) => obj[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export const SWATCHES = [
+  "#111827", "#374151", "#6b7280", "#ffffff",
+  "#006a4e", "#0b5240", "#c9a227", "#cc2539",
+  "#1d4ed8", "#7c3aed", "#db2777", "#ea580c",
+  "#fef3c7", "#ecfdf5", "#eff6ff", "#fdf2f8",
+];

@@ -1,0 +1,247 @@
+@import "tailwindcss";
+
+/*
+ * Chuktipatra design system: "paper and ink".
+ * Green from the Bangladesh flag for the brand, warm paper backgrounds,
+ * dark ink text and a red seal accent used sparingly (stamps, highlights).
+ */
+@theme {
+  /* Inter for Latin text, Noto Sans Bengali picks up every Bangla glyph. */
+  --font-sans: var(--font-inter), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  /* Headings use the same sans family, set tighter and heavier. */
+  --font-display: var(--font-inter), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  /* Agreement body: book serif for English, Bangla serif as fallback. */
+  --font-doc: var(--font-source-serif),var(--font-serif-bn), Georgia, "Times New Roman", serif;
+
+  --color-brand-50: #eefaf4;
+  --color-brand-100: #d5f1e3;
+  --color-brand-200: #aadfc6;
+  --color-brand-300: #6fc7a2;
+  --color-brand-400: #34a87b;
+  --color-brand-500: #0f8a60;
+  --color-brand-600: #00754f;
+  --color-brand-700: #006a4e;
+  --color-brand-800: #0b5240;
+  --color-brand-900: #0a3d30;
+  --color-brand-950: #05241c;
+
+  --color-seal-50: #fff1f2;
+  --color-seal-100: #ffe0e3;
+  --color-seal-500: #e5394b;
+  --color-seal-600: #cc2539;
+  --color-seal-700: #a91d30;
+
+  /* Neutral surfaces: near-white canvas, soft grey wells, true-neutral ink. */
+  --color-paper: #fafafa;
+  --color-paper-dark: #f1f1f2;
+  --color-ink: #141518;
+  --color-line: #e6e6e9;
+
+  /* Kept deliberately flat: surfaces read as paper on a desk, not floating cards. */
+  --shadow-paper: 0 1px 2px rgb(23 33 29 / 0.04);
+  --shadow-lift: 0 2px 4px rgb(23 33 29 / 0.06), 0 20px 40px -18px rgb(10 61 48 / 0.35);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}
+
+/* ---------- Layout ---------- */
+@utility page {
+  @apply mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12;
+}
+@utility page-narrow {
+  @apply mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12;
+}
+@utility eyebrow {
+  @apply inline-flex items-center gap-2 text-xs font-semibold tracking-wider text-brand-700 uppercase;
+}
+@utility display {
+  @apply font-display font-semibold tracking-[-0.02em] text-ink;
+}
+
+/* ---------- Forms ---------- */
+@utility input {
+  @apply w-full rounded-lg border border-slate-300/80 bg-white px-3 py-2.5 text-base text-ink shadow-[inset_0_1px_1px_rgb(0_0_0/0.03)] outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-[3px] focus:ring-brand-500/15 disabled:bg-slate-50;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-semibold text-slate-700;
+}
+@utility hint {
+  @apply mt-1.5 text-xs text-slate-500;
+}
+
+/* ---------- Buttons ---------- */
+/* Buttons use rings (not borders) so every variant has the same height. */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0;
+}
+@utility btn-primary {
+  @apply btn bg-brand-700 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(5_36_28/0.22)] ring-1 ring-brand-800 hover:bg-brand-800;
+}
+@utility btn-secondary {
+  @apply btn bg-white text-ink shadow-[0_1px_2px_rgb(23_33_29/0.05)] ring-1 ring-slate-900/12 hover:bg-paper hover:ring-slate-900/20;
+}
+@utility btn-ghost {
+  @apply btn text-slate-700 hover:bg-paper-dark hover:text-ink;
+}
+@utility btn-danger {
+  @apply btn bg-white text-seal-700 ring-1 ring-seal-100 hover:bg-seal-50;
+}
+
+/* ---------- Surfaces ---------- */
+@utility card {
+  @apply rounded-xl border border-line bg-white p-5 shadow-paper sm:p-6;
+}
+/* A sheet of contract paper: green top rule, generous padding. */
+@utility paper {
+  @apply relative rounded-xl border border-line bg-white px-5 py-8 shadow-paper sm:px-10 sm:py-12;
+  background-image: linear-gradient(to bottom, var(--color-brand-700) 0 4px, transparent 4px);
+}
+@utility pill {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800;
+}
+
+/* Fine dotted background for hero areas. */
+@utility bg-dots {
+  background-image: radial-gradient(rgb(10 61 48 / 0.12) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Faint square grid for dark marketing bands. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Bright call-to-action with a pressed-down base, used on the landing page. */
+@utility btn-gold {
+  @apply btn rounded-xl bg-amber-400 px-6 py-3.5 text-base font-bold text-brand-950 shadow-[0_4px_0_#b7791f] hover:bg-amber-300 active:translate-y-[3px] active:shadow-[0_1px_0_#b7791f];
+}
+
+/* Signature stroke drawing animation used on the landing page. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len, 600);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.6);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-14deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-14deg) scale(1);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-rise {
+  opacity: 0;
+  animation: rise 0.6s ease-out forwards;
+  animation-delay: var(--delay, 0s);
+}
+@utility animate-draw {
+  stroke-dasharray: var(--len, 600);
+  stroke-dashoffset: var(--len, 600);
+  animation: draw 1.6s ease-out forwards;
+  animation-delay: var(--delay, 0s);
+}
+@utility animate-stamp {
+  opacity: 0;
+  animation: stamp 0.5s ease-out forwards;
+  animation-delay: var(--delay, 0s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .animate-stamp {
+    animation: none;
+    opacity: 1;
+    transform: rotate(-14deg);
+  }
+  .animate-rise {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Fonts for the contract designer (also used by the PDF). Browsers    */
+/* only download a font when a document actually uses it.              */
+/* ------------------------------------------------------------------ */
+@font-face { font-family: "doc-noto-sans"; src: url("/fonts/doc/noto-sans-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-noto-sans"; src: url("/fonts/doc/noto-sans-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-inter"; src: url("/fonts/doc/inter-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-inter"; src: url("/fonts/doc/inter-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-poppins"; src: url("/fonts/doc/poppins-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-poppins"; src: url("/fonts/doc/poppins-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-montserrat"; src: url("/fonts/doc/montserrat-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-montserrat"; src: url("/fonts/doc/montserrat-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-playfair-display"; src: url("/fonts/doc/playfair-display-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-playfair-display"; src: url("/fonts/doc/playfair-display-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-merriweather"; src: url("/fonts/doc/merriweather-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-merriweather"; src: url("/fonts/doc/merriweather-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-lora"; src: url("/fonts/doc/lora-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-lora"; src: url("/fonts/doc/lora-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-source-serif"; src: url("/fonts/doc/source-serif-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-source-serif"; src: url("/fonts/doc/source-serif-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-roboto-slab"; src: url("/fonts/doc/roboto-slab-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-roboto-slab"; src: url("/fonts/doc/roboto-slab-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-dancing-script"; src: url("/fonts/doc/dancing-script-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-dancing-script"; src: url("/fonts/doc/dancing-script-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-noto-serif-bengali"; src: url("/fonts/doc/noto-serif-bengali-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-noto-serif-bengali"; src: url("/fonts/doc/noto-serif-bengali-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-hind-siliguri"; src: url("/fonts/doc/hind-siliguri-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-hind-siliguri"; src: url("/fonts/doc/hind-siliguri-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-tiro-bangla"; src: url("/fonts/doc/tiro-bangla-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-tiro-bangla"; src: url("/fonts/doc/tiro-bangla-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-baloo-da-2"; src: url("/fonts/doc/baloo-da-2-400.woff") format("woff"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "doc-baloo-da-2"; src: url("/fonts/doc/baloo-da-2-700.woff") format("woff"); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* Printing an invoice: only the paper, no site header/footer or buttons */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff !important; }
+  body > header,
+  body > footer,
+  .no-print { display: none !important; }
+  .invoice-paper { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Placeholder text for empty editable blocks in the designer */
+[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: rgb(148 163 184);
+  pointer-events: none;
+}

@@ -1,0 +1,253 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { findOrCreateClient, logActivity, str } from "@/lib/crm";
+import { formatMoney } from "@/lib/format";
+import { getDict } from "@/lib/i18n";
+import { cleanItems, invoiceRef, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
+import { getBranding } from "@/lib/branding";
+import { deliverReminder } from "@/lib/reminders";
+import { insertInvoice } from "@/lib/invoices-store";
+import { createClient } from "@/lib/supabase/server";
+import { buildInvoiceTemplate, isInvoiceTemplateId } from "@/lib/doc/invoice-templates";
+import { emptyDoc, type Doc } from "@/lib/doc/model";
+import { parseDoc, validateDoc } from "@/lib/doc/schema";
+import type { Currency, Invoice, InvoiceItem } from "@/lib/types";
+
+export interface InvoiceFormState {
+  error?: string;
+}
+
+async function requireUser() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  return { supabase, user };
+}
+
+function refresh(id?: string, contractId?: string | null, clientId?: string | null) {
+  revalidatePath("/invoices");
+  revalidatePath("/dashboard");
+  if (id) revalidatePath(`/invoices/${id}`);
+  if (contractId) revalidatePath(`/contracts/${contractId}`);
+  if (clientId) revalidatePath(`/clients/${clientId}`);
+}
+
+export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const { t } = await getDict();
+  const f = t.invoices.form;
+  const { supabase, user } = await requireUser();
+
+  let items: InvoiceItem[];
+  try {
+    items = cleanItems(JSON.parse(String(formData.get("items") ?? "[]")));
+  } catch {
+    items = [];
+  }
+  if (items.length === 0) return { error: f.needItem };
+
+  const title = str(formData, "title", 200);
+  let clientName = str(formData, "client_name", 200);
+  let clientEmail = str(formData, "client_email", 320);
+  const currency: Currency = formData.get("currency") === "USD" ? "USD" : "BDT";
+  const issueDate = str(formData, "issue_date", 10) || todayISO();
+  const dueDate = str(formData, "due_date", 10);
+  if (!title || !isIsoDate(issueDate) || !isIsoDate(dueDate)) return { error: t.errors.invalidForm };
+  if (dueDate < issueDate) return { error: f.badDates };
+  if (clientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) return { error: t.errors.invalidForm };
+
+  // Contract and client must belong to this user (RLS hides anyone else's).
+  let contractId: string | null = null;
+  let clientId: string | null = null;
+  const pickedContract = str(formData, "contract_id", 40);
+  if (pickedContract) {
+    const { data: c } = await supabase
+      .from("contracts")
+      .select("id, client_id, client_name, client_email")
+      .eq("id", pickedContract)
+      .maybeSingle();
+    if (c) {
+      contractId = c.id;
+      clientId = c.client_id;
+      clientName ||= c.client_name;
+      clientEmail ||= c.client_email;
+    }
+  }
+  const pickedClient = str(formData, "client_id", 40);
+  if (pickedClient && pickedClient !== "new") {
+    const { data: cl } = await supabase.from("clients").select("id, name, email").eq("id", pickedClient).maybeSingle();
+    if (cl) {
+      clientId = cl.id;
+      clientName ||= cl.name;
+      clientEmail ||= cl.email;
+    }
+  }
+  if (!clientName) return { error: t.errors.invalidForm };
+
+  // The design: one of the user's saved invoice templates, a premium one, or a blank page.
+  const templateId = str(formData, "template", 60) || "emerald";
+  let doc: Doc | null = null;
+  if (templateId.startsWith("u:")) {
+    const { data: saved } = await supabase
+      .from("contract_templates")
+      .select("doc")
+      .eq("id", templateId.slice(2))
+      .eq("kind", "invoice")
+      .maybeSingle();
+    const parsed = saved ? validateDoc(saved.doc, "invoice") : null;
+    if (!parsed || !("doc" in parsed)) return { error: t.errors.templateMissing };
+    doc = parsed.doc;
+  } else if (isInvoiceTemplateId(templateId)) {
+    const branding = await getBranding(supabase, user.id, user.email ?? "");
+    doc = buildInvoiceTemplate(templateId, { logo: branding.logo });
+  } else {
+    doc = emptyDoc("invoice");
+  }
+
+  clientId ??= await findOrCreateClient(supabase, user.id, { name: clientName, email: clientEmail });
+
+  const row = {
+    doc,
+    owner_id: user.id,
+    client_id: clientId,
+    contract_id: contractId,
+    title,
+    client_name: clientName,
+    client_email: clientEmail,
+    items,
+    currency,
+    total: itemsTotal(items),
+    issue_date: issueDate,
+    due_date: dueDate,
+    payment_info: str(formData, "payment_info", 2000),
+    notes: str(formData, "notes", 2000),
+  };
+
+  const created = await insertInvoice(supabase, row);
+  if (!created) return { error: t.errors.generic };
+
+  await logActivity(
+    supabase,
+    user.id,
+    clientId,
+    "payment",
+    `${t.invoices.activityCreated}: ${invoiceRef(created.number)} · ${title} · ${formatMoney(row.total, currency)}`,
+  );
+  refresh(undefined, contractId, clientId);
+  // Straight into the designer, where the user can make it their own.
+  redirect(`/invoices/${created.id}/design`);
+}
+
+/** Autosave from the invoice designer. */
+export async function saveInvoiceDoc(id: string, json: string): Promise<{ ok?: boolean; error?: string }> {
+  const { t } = await getDict();
+  const { supabase } = await requireUser();
+  const doc = parseDoc(json, "invoice");
+  if (!doc) return { error: t.errors.invalidForm };
+  const { data, error } = await supabase.from("invoices").update({ doc }).eq("id", id).select("id");
+  if (error) {
+    console.error(error);
+    return { error: t.errors.generic };
+  }
+  if (!data?.length) return { error: t.errors.generic };
+  revalidatePath(`/invoices/${id}`);
+  return { ok: true };
+}
+
+/** Give an invoice made with the old simple layout a design, then open the designer. */
+export async function startInvoiceDesign(id: string) {
+  const { supabase, user } = await requireUser();
+  const branding = await getBranding(supabase, user.id, user.email ?? "");
+  await supabase
+    .from("invoices")
+    .update({ doc: buildInvoiceTemplate("emerald", { logo: branding.logo }) })
+    .eq("id", id)
+    .is("doc", null);
+  redirect(`/invoices/${id}/design`);
+}
+
+export async function markInvoicePaid(id: string, _prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const { t } = await getDict();
+  const { supabase, user } = await requireUser();
+  const paidAt = str(formData, "paid_at", 10) || todayISO();
+  if (!isIsoDate(paidAt)) return { error: t.errors.invalidForm };
+
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({ status: "paid", paid_at: paidAt, paid_method: str(formData, "paid_method", 100) })
+    .eq("id", id)
+    .eq("status", "unpaid")
+    .select("number, title, total, currency, client_id, contract_id")
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error(error);
+    return { error: t.errors.generic };
+  }
+  await logActivity(
+    supabase,
+    user.id,
+    data.client_id,
+    "payment",
+    `${t.invoices.activityPaid}: ${invoiceRef(data.number)} · ${formatMoney(data.total, data.currency)}`,
+  );
+  refresh(id, data.contract_id, data.client_id);
+  return {};
+}
+
+export async function markInvoiceUnpaid(id: string) {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("invoices")
+    .update({ status: "unpaid", paid_at: null, paid_method: "" })
+    .eq("id", id)
+    .select("client_id, contract_id")
+    .maybeSingle();
+  refresh(id, data?.contract_id, data?.client_id);
+}
+
+export async function deleteInvoice(id: string) {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("invoices").delete().eq("id", id).select("client_id, contract_id").maybeSingle();
+  refresh(undefined, data?.contract_id, data?.client_id);
+  redirect("/invoices");
+}
+
+/** Turns automatic email reminders on or off for one invoice. */
+export async function setAutoRemind(id: string, on: boolean) {
+  const { supabase } = await requireUser();
+  await supabase.from("invoices").update({ auto_remind: on }).eq("id", id);
+  revalidatePath(`/invoices/${id}`);
+}
+
+export interface ReminderState {
+  ok?: string;
+  error?: string;
+}
+
+/** Emails the client a reminder right now. */
+export async function sendReminderNow(id: string, _prev: ReminderState): Promise<ReminderState> {
+  const { t } = await getDict();
+  const r = t.invoices.reminders;
+  const { supabase, user } = await requireUser();
+  const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle<Invoice>();
+  if (!inv || inv.status !== "unpaid") return { error: t.errors.generic };
+  if (!inv.client_email.trim()) return { error: r.noEmail };
+
+  // At most 3 by hand per day, so a double click can't spam the client.
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const { count } = await supabase
+    .from("invoice_reminders")
+    .select("id", { count: "exact", head: true })
+    .eq("invoice_id", id)
+    .eq("kind", "manual")
+    .gte("created_at", since);
+  if ((count ?? 0) >= 3) return { error: r.tooMany };
+
+  const result = await deliverReminder(supabase, inv, await getBranding(supabase, user.id), "manual");
+  revalidatePath(`/invoices/${id}`);
+  if (result.status === "failed") return { error: `${r.failed} (${result.error})` };
+  return { ok: result.status === "test" ? r.testSent : r.sentNow };
+}
