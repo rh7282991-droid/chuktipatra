@@ -97,18 +97,35 @@ export type ItemsBlock = Base & {
   accent: string;
 };
 
-export type Block =
-  | HeadingBlock
-  | TextBlock
-  | ListBlock
-  | TableBlock
-  | ImageBlock
-  | DividerBlock
-  | SpacerBlock
-  | SignaturesBlock
-  | ColumnsBlock
-  | ItemsBlock;
+/** Blocks that can go inside a row's columns. */
+export type LeafBlock = HeadingBlock | TextBlock | ListBlock | TableBlock | ImageBlock | DividerBlock | SpacerBlock | ColumnsBlock;
+export type VAlign = "top" | "center" | "bottom";
+/** One column of a row: its share of the width (any numbers; they are used as ratios) and its blocks. */
+export interface RowColumn {
+  width: number;
+  blocks: LeafBlock[];
+}
+/** A section with 1–4 columns side by side, each holding its own blocks (a logo beside a title, text beside a photo). */
+export type RowBlock = Base & { type: "row"; columns: RowColumn[]; gap: number; valign: VAlign };
+
+export type Block = LeafBlock | SignaturesBlock | ItemsBlock | RowBlock;
 export type BlockType = Block["type"];
+
+export const LEAF_TYPES: readonly BlockType[] = ["heading", "text", "list", "table", "image", "divider", "spacer", "columns"];
+export const isLeaf = (b: Block): b is LeafBlock => LEAF_TYPES.includes(b.type);
+
+/** Ready-made column widths for each column count. */
+export const ROW_LAYOUTS: Record<number, number[][]> = {
+  1: [[100]],
+  2: [[50, 50], [33, 67], [67, 33], [25, 75], [75, 25], [20, 80], [80, 20]],
+  3: [[33, 34, 33], [25, 50, 25], [50, 25, 25], [25, 25, 50]],
+  4: [[25, 25, 25, 25]],
+};
+
+/** Every block, row children included (top-level order, children right after their row). */
+export function flatBlocks(blocks: Block[]): Block[] {
+  return blocks.flatMap((b): Block[] => (b.type === "row" ? [b, ...b.columns.flatMap((c) => c.blocks)] : [b]));
+}
 
 /** What a document is for: contracts are signed; invoices and proposals carry live data
  *  (price lines and {{fields}}). */
@@ -211,6 +228,18 @@ export function newBlock(type: BlockType, src = ""): Block {
         accent: "#006a4e",
         style: { bg: "#f8fafc", padding: 16, radius: 12, lineHeight: 1.45 },
       };
+    case "row":
+      return {
+        id,
+        type,
+        columns: [
+          { width: 50, blocks: [] },
+          { width: 50, blocks: [] },
+        ],
+        gap: 24,
+        valign: "center",
+        style: {},
+      };
     case "items":
       return {
         id,
@@ -227,7 +256,7 @@ export function newBlock(type: BlockType, src = ""): Block {
 /** Plain text of the document (search, e-mail previews, fallback). */
 export function docPlainText(doc: Doc): string {
   const out: string[] = [];
-  for (const b of doc.blocks) {
+  for (const b of flatBlocks(doc.blocks)) {
     if (b.type === "heading" || b.type === "text") out.push(b.text);
     else if (b.type === "list") b.items.forEach((it, i) => out.push(`${b.ordered ? `${i + 1}.` : "-"} ${it}`));
     else if (b.type === "table") b.rows.forEach(([k, v]) => out.push(`${k}: ${v}`));

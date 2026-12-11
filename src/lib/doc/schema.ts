@@ -17,7 +17,7 @@ const style = z
     color: color.optional(),
     bg: color.optional(),
     padding: num(0, 120).optional(),
-    radius: num(0, 80).optional(),
+    radius: num(0, 200).optional(),
     borderWidth: num(0, 12).optional(),
     borderColor: color.optional(),
     lineHeight: num(0.8, 3).optional(),
@@ -34,7 +34,8 @@ const image = z
   .max(900_000)
   .regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/);
 
-const block = z.discriminatedUnion("type", [
+// Blocks that can also sit inside a row's columns.
+const leafBlocks = [
   z.object({ id, style, type: z.literal("heading"), text: text(2000) }).strict(),
   z.object({ id, style, type: z.literal("text"), text: text(20000) }).strict(),
   z.object({ id, style, type: z.literal("list"), items: z.array(text(2000)).max(200), ordered: z.boolean() }).strict(),
@@ -44,7 +45,6 @@ const block = z.discriminatedUnion("type", [
     .object({ id, style, type: z.literal("divider"), lineStyle: z.enum(["solid", "dashed", "dotted"]), width: num(5, 100) })
     .strict(),
   z.object({ id, style, type: z.literal("spacer"), height: num(2, 600) }).strict(),
-  z.object({ id, style, type: z.literal("signatures"), leftLabel: text(80), rightLabel: text(80) }).strict(),
   z
     .object({
       id,
@@ -52,6 +52,25 @@ const block = z.discriminatedUnion("type", [
       type: z.literal("columns"),
       cells: z.array(z.object({ label: text(200), text: text(2000) }).strict()).min(1).max(4),
       accent: color,
+    })
+    .strict(),
+] as const;
+const leafBlock = z.discriminatedUnion("type", [...leafBlocks]);
+
+const block = z.discriminatedUnion("type", [
+  ...leafBlocks,
+  z.object({ id, style, type: z.literal("signatures"), leftLabel: text(80), rightLabel: text(80) }).strict(),
+  z
+    .object({
+      id,
+      style,
+      type: z.literal("row"),
+      columns: z
+        .array(z.object({ width: num(1, 100), blocks: z.array(leafBlock).max(100) }).strict())
+        .min(1)
+        .max(4),
+      gap: num(0, 120),
+      valign: z.enum(["top", "center", "bottom"]),
     })
     .strict(),
   z

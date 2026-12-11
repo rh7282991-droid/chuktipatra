@@ -4,7 +4,19 @@
  * block, images by URL) and converted to/from the stored `Doc`.
  */
 import { z } from "zod";
-import { emptyDoc, FONT_IDS, hasLiveData, newBlock, uid, type Block, type BlockStyle, type Doc, type DocKind } from "@/lib/doc/model";
+import {
+  emptyDoc,
+  flatBlocks,
+  FONT_IDS,
+  hasLiveData,
+  newBlock,
+  uid,
+  type Block,
+  type BlockStyle,
+  type Doc,
+  type DocKind,
+  type LeafBlock,
+} from "@/lib/doc/model";
 import { blockStyleSchema, validateDoc } from "@/lib/doc/schema";
 import { imageUrlToDataUrl } from "@/lib/mcp/remote-image";
 
@@ -21,7 +33,8 @@ const style = blockStyleSchema
       "Colours are #rrggbb.",
   );
 
-export const blockInput = z.discriminatedUnion("type", [
+// Blocks that can also go inside a row's columns.
+const leafInputs = [
   z.object({ type: z.literal("heading"), id, style, text: z.string().max(2000).describe("Use \\n for a line break.") }),
   z.object({ type: z.literal("text"), id, style, text: z.string().max(20000).describe("Paragraph text. Use \\n for line breaks.") }),
   z.object({
@@ -86,6 +99,29 @@ export const blockInput = z.discriminatedUnion("type", [
       .describe("Optional: { bleed: true, bg } makes it part of a full-width colour band (top/bottom space of a cover band)."),
     height: z.number().min(2).max(600).optional().describe("px, default 32"),
   }),
+] as const;
+const leafInput = z.discriminatedUnion("type", [...leafInputs]);
+type LeafInput = z.infer<typeof leafInput>;
+
+export const blockInput = z.discriminatedUnion("type", [
+  ...leafInputs,
+  z.object({
+    type: z.literal("row"),
+    id,
+    style,
+    columns: z
+      .array(
+        z.object({
+          width: z.number().min(1).max(100).optional().describe("Share of the row's width (used as a ratio), default equal"),
+          blocks: z.array(leafInput).max(100).describe("This column's blocks, top to bottom (any block except row, signatures, items)"),
+        }),
+      )
+      .min(1)
+      .max(4)
+      .describe("1–4 columns side by side, like an Elementor section."),
+    gap: z.number().min(0).max(120).optional().describe("px between columns, default 24"),
+    valign: z.enum(["top", "center", "bottom"]).optional().describe("Vertical alignment of the columns, default center"),
+  }),
   z.object({
     type: z.literal("signatures"),
     id,
@@ -132,85 +168,102 @@ export async function buildDoc(
   if (itemsCount > 1) return { error: "Use at most one items block." };
 
   const oldImages = new Map(
-    (opts.previous?.blocks ?? []).filter((b) => b.type === "image").map((b) => [b.id, (b as { src: string }).src]),
+    flatBlocks(opts.previous?.blocks ?? [])
+      .filter((b) => b.type === "image")
+      .map((b) => [b.id, (b as { src: string }).src]),
   );
   const seen = new Set<string>();
-
-  const out: Block[] = [];
-  for (const [i, b] of blocks.entries()) {
-    if (b.type === "logo") {
-      if (!opts.logo) return { error: `blocks[${i}]: the user has no logo yet (they can add one in Settings). Leave the logo out.` };
-      const base = newBlock("image", opts.logo) as Extract<Block, { type: "image" }>;
-      out.push({ ...base, width: b.width ?? 22, style: { ...base.style, ...b.style } as BlockStyle });
-      continue;
-    }
-    const base = newBlock(b.type);
-    let blockId = b.id && !seen.has(b.id) ? b.id : base.id;
+  const newId = (want: string | undefined, fallback: string) => {
+    let blockId = want && !seen.has(want) ? want : fallback;
     if (seen.has(blockId)) blockId = uid();
     seen.add(blockId);
+    return blockId;
+  };
+
+  /** One block that can also sit in a column. */
+  async function leaf(b: LeafInput, where: string): Promise<LeafBlock | { error: string }> {
+    if (b.type === "logo") {
+      if (!opts.logo) return { error: `${where}: the user has no logo yet (they can add one in Settings). Leave the logo out.` };
+      const base = newBlock("image", opts.logo) as Extract<Block, { type: "image" }>;
+      return { ...base, width: b.width ?? 22, style: { ...base.style, ...b.style } as BlockStyle };
+    }
+    const base = newBlock(b.type);
+    const blockId = newId(b.id, base.id);
     // Checked again by validateDoc below.
     const st = { ...base.style, ...("style" in b ? b.style : undefined) } as BlockStyle;
-
     switch (b.type) {
       case "heading":
       case "text":
-        out.push({ id: blockId, type: b.type, text: b.text, style: st });
-        break;
+        return { id: blockId, type: b.type, text: b.text, style: st };
       case "list":
-        out.push({ id: blockId, type: "list", items: b.items, ordered: b.ordered ?? false, style: st });
-        break;
+        return { id: blockId, type: "list", items: b.items, ordered: b.ordered ?? false, style: st };
       case "table":
-        out.push({ id: blockId, type: "table", rows: b.rows.map((r) => [r.label, r.value] as [string, string]), style: st });
-        break;
+        return { id: blockId, type: "table", rows: b.rows.map((r) => [r.label, r.value] as [string, string]), style: st };
       case "columns":
-        out.push({ id: blockId, type: "columns", cells: b.cells, accent: b.accent ?? "#006a4e", style: st });
-        break;
+        return { id: blockId, type: "columns", cells: b.cells, accent: b.accent ?? "#006a4e", style: st };
       case "image": {
         let src: string | undefined;
         if (b.url) {
           try {
             src = await imageUrlToDataUrl(b.url);
           } catch (e) {
-            return { error: `blocks[${i}]: ${(e as Error).message}. Pick another image link or leave the image out.` };
+            return { error: `${where}: ${(e as Error).message}. Pick another image link or leave the image out.` };
           }
         } else if (b.src === "keep") {
           src = oldImages.get(b.id ?? "");
-          if (!src) return { error: `blocks[${i}]: "keep" needs the id of an existing image block.` };
+          if (!src) return { error: `${where}: "keep" needs the id of an existing image block.` };
         } else {
           src = b.src;
         }
-        if (!src) return { error: `blocks[${i}]: give the image a url (https link) or src.` };
-        out.push({ id: blockId, type: "image", src, width: b.width ?? 40, style: st });
-        break;
+        if (!src) return { error: `${where}: give the image a url (https link) or src.` };
+        return { id: blockId, type: "image", src, width: b.width ?? 40, style: st };
       }
       case "divider":
-        out.push({ id: blockId, type: "divider", lineStyle: b.line_style ?? "solid", width: b.width ?? 100, style: st });
-        break;
+        return { id: blockId, type: "divider", lineStyle: b.line_style ?? "solid", width: b.width ?? 100, style: st };
       case "spacer":
-        out.push({ id: blockId, type: "spacer", height: b.height ?? 32, style: b.style ?? {} });
-        break;
-      case "signatures":
-        out.push({
-          id: blockId,
-          type: "signatures",
-          leftLabel: b.left_label ?? "Freelancer",
-          rightLabel: b.right_label ?? "Client",
-          style: st,
-        });
-        break;
-      case "items": {
-        const def = newBlock("items") as Extract<Block, { type: "items" }>;
-        out.push({
-          id: blockId,
-          type: "items",
-          descLabel: b.desc_label ?? def.descLabel,
-          amountLabel: b.amount_label ?? def.amountLabel,
-          totalLabel: b.total_label ?? (kind === "proposal" ? "Total investment" : def.totalLabel),
-          accent: b.accent ?? def.accent,
-          style: st,
-        });
-        break;
+        return { id: blockId, type: "spacer", height: b.height ?? 32, style: b.style ?? {} };
+    }
+    return { error: `${where}: a ${(b as { type: string }).type} block cannot go inside a column.` };
+  }
+
+  const out: Block[] = [];
+  for (const [i, b] of blocks.entries()) {
+    if (b.type === "row") {
+      const base = newBlock("row");
+      const columns = [];
+      for (const [c, col] of b.columns.entries()) {
+        const list: LeafBlock[] = [];
+        for (const [j, x] of col.blocks.entries()) {
+          const made = await leaf(x, `blocks[${i}].columns[${c}].blocks[${j}]`);
+          if ("error" in made) return made;
+          list.push(made);
+        }
+        columns.push({ width: col.width ?? Math.round(100 / b.columns.length), blocks: list });
       }
+      out.push({ id: newId(b.id, base.id), type: "row", columns, gap: b.gap ?? 24, valign: b.valign ?? "center", style: (b.style ?? {}) as BlockStyle });
+    } else if (b.type === "signatures") {
+      out.push({
+        id: newId(b.id, uid()),
+        type: "signatures",
+        leftLabel: b.left_label ?? "Freelancer",
+        rightLabel: b.right_label ?? "Client",
+        style: (b.style ?? {}) as BlockStyle,
+      });
+    } else if (b.type === "items") {
+      const def = newBlock("items") as Extract<Block, { type: "items" }>;
+      out.push({
+        id: newId(b.id, def.id),
+        type: "items",
+        descLabel: b.desc_label ?? def.descLabel,
+        amountLabel: b.amount_label ?? def.amountLabel,
+        totalLabel: b.total_label ?? (kind === "proposal" ? "Total investment" : def.totalLabel),
+        accent: b.accent ?? def.accent,
+        style: (b.style ?? {}) as BlockStyle,
+      });
+    } else {
+      const made = await leaf(b, `blocks[${i}]`);
+      if ("error" in made) return made;
+      out.push(made);
     }
   }
   if (!live && sigCount === 0) out.push(newBlock("signatures"));
@@ -221,33 +274,42 @@ export async function buildDoc(
   return validateDoc(JSON.parse(JSON.stringify(doc)), kind);
 }
 
+/** One stored block in the same shape Claude writes (images as "keep"). */
+function blockToInput(b: Block): Record<string, unknown> {
+  switch (b.type) {
+    case "table":
+      return { type: b.type, id: b.id, style: b.style, rows: b.rows.map(([label, value]) => ({ label, value })) };
+    case "image":
+      return { type: b.type, id: b.id, style: b.style, src: "keep", width: b.width };
+    case "divider":
+      return { type: b.type, id: b.id, style: b.style, line_style: b.lineStyle, width: b.width };
+    case "signatures":
+      return { type: b.type, id: b.id, style: b.style, left_label: b.leftLabel, right_label: b.rightLabel };
+    case "items":
+      return {
+        type: b.type,
+        id: b.id,
+        style: b.style,
+        desc_label: b.descLabel,
+        amount_label: b.amountLabel,
+        total_label: b.totalLabel,
+        accent: b.accent,
+      };
+    case "row":
+      return {
+        type: b.type,
+        id: b.id,
+        style: b.style,
+        gap: b.gap,
+        valign: b.valign,
+        columns: b.columns.map((c) => ({ width: c.width, blocks: c.blocks.map(blockToInput) })),
+      };
+    default:
+      return b as unknown as Record<string, unknown>;
+  }
+}
+
 /** The stored document in the same shape Claude writes (images as "keep"). */
 export function docToInput(doc: Doc): { page: Doc["page"]; blocks: Record<string, unknown>[] } {
-  return {
-    page: doc.page,
-    blocks: doc.blocks.map((b) => {
-      switch (b.type) {
-        case "table":
-          return { type: b.type, id: b.id, style: b.style, rows: b.rows.map(([label, value]) => ({ label, value })) };
-        case "image":
-          return { type: b.type, id: b.id, style: b.style, src: "keep", width: b.width };
-        case "divider":
-          return { type: b.type, id: b.id, style: b.style, line_style: b.lineStyle, width: b.width };
-        case "signatures":
-          return { type: b.type, id: b.id, style: b.style, left_label: b.leftLabel, right_label: b.rightLabel };
-        case "items":
-          return {
-            type: b.type,
-            id: b.id,
-            style: b.style,
-            desc_label: b.descLabel,
-            amount_label: b.amountLabel,
-            total_label: b.totalLabel,
-            accent: b.accent,
-          };
-        default:
-          return b as unknown as Record<string, unknown>;
-      }
-    }),
-  };
+  return { page: doc.page, blocks: doc.blocks.map(blockToInput) };
 }

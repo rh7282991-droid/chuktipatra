@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { DOC_FONTS, fontStack, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle } from "@/lib/doc/model";
+import { DOC_FONTS, fontStack, ROW_LAYOUTS, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle, type RowBlock, type VAlign } from "@/lib/doc/model";
 import type { Dict } from "@/lib/i18n";
 import { resizeImage } from "@/lib/image-resize";
 
@@ -212,10 +212,13 @@ export function PageInspector({ page, onChange, t }: { page: PageStyle; onChange
 export function BlockInspector({
   block,
   page,
+  nested = false,
   onStyle,
   onBlock,
   t,
 }: {
+  /** Inside a row's column (no edge-to-edge option there). */
+  nested?: boolean;
   block: Block;
   page: PageStyle;
   onStyle: (s: Partial<BlockStyle>) => void;
@@ -237,6 +240,8 @@ export function BlockInspector({
       <h3 className="font-display text-base font-bold">{t.blocks[block.type]}</h3>
 
       {block.type === "image" && <ImageControls block={block} onBlock={onBlock} onStyle={onStyle} t={t} />}
+
+      {block.type === "row" && <RowControls block={block} onBlock={onBlock} onStyle={onStyle} t={t} />}
 
       {block.type === "divider" && (
         <>
@@ -330,7 +335,7 @@ export function BlockInspector({
         </>
       )}
 
-      {(textual || block.type === "image" || block.type === "spacer") && block.type !== "signatures" && block.type !== "items" && (
+      {!nested && (textual || block.type === "image" || block.type === "spacer" || block.type === "row") && block.type !== "signatures" && block.type !== "items" && (
         <Field label={t.bleed}>
           <Seg
             value={s.bleed ? "on" : "off"}
@@ -422,6 +427,84 @@ export function BlockInspector({
         </>
       )}
     </div>
+  );
+}
+
+/** A row: how many columns, their widths, the gap, vertical alignment and the row's box. */
+function RowControls({
+  block,
+  onBlock,
+  onStyle,
+  t,
+}: {
+  block: RowBlock;
+  onBlock: (patch: Partial<Block>) => void;
+  onStyle: (s: Partial<BlockStyle>) => void;
+  t: T;
+}) {
+  const s = block.style;
+  const n = block.columns.length;
+  const widths = block.columns.map((c) => c.width);
+  const setCount = (count: number) => {
+    const layout = ROW_LAYOUTS[count][0];
+    const kept = block.columns.slice(0, count).map((c) => ({ ...c, blocks: [...c.blocks] }));
+    // Blocks of removed columns move into the last column kept, so nothing is lost.
+    for (const c of block.columns.slice(count)) kept[kept.length - 1].blocks.push(...c.blocks);
+    while (kept.length < count) kept.push({ width: 0, blocks: [] });
+    onBlock({ columns: kept.map((c, i) => ({ ...c, width: layout[i] })) } as Partial<Block>);
+  };
+  return (
+    <>
+      <p className="rounded-xl bg-paper px-3 py-2.5 text-xs leading-relaxed text-slate-600">{t.row.help}</p>
+      <Field label={t.row.columns}>
+        <Seg
+          value={String(n) as "1" | "2" | "3" | "4"}
+          onChange={(v) => setCount(Number(v))}
+          options={(["1", "2", "3", "4"] as const).map((v) => ({ v, label: v }))}
+        />
+      </Field>
+      {ROW_LAYOUTS[n].length > 1 && (
+        <Field label={t.row.layout}>
+          <div className="grid grid-cols-4 gap-1.5">
+            {ROW_LAYOUTS[n].map((layout) => {
+              const on = layout.every((w, i) => w === widths[i]);
+              return (
+                <button
+                  key={layout.join("-")}
+                  type="button"
+                  title={layout.join(" / ")}
+                  onClick={() => onBlock({ columns: block.columns.map((c, i) => ({ ...c, width: layout[i] })) } as Partial<Block>)}
+                  className={`flex h-8 gap-0.5 rounded-lg p-1 ring-1 ${on ? "bg-brand-50 ring-brand-500" : "ring-slate-200 hover:ring-slate-300"}`}
+                >
+                  {layout.map((w, i) => (
+                    <span key={i} style={{ flex: w }} className={`rounded-sm ${on ? "bg-brand-500" : "bg-slate-300"}`} />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+      )}
+      <Slider label={t.row.gap} value={block.gap} min={0} max={60} onChange={(gap) => onBlock({ gap } as Partial<Block>)} />
+      <Field label={t.row.valign}>
+        <Seg
+          value={block.valign}
+          onChange={(valign: VAlign) => onBlock({ valign } as Partial<Block>)}
+          options={[
+            { v: "top", label: t.row.top },
+            { v: "center", label: t.row.center },
+            { v: "bottom", label: t.row.bottom },
+          ]}
+        />
+      </Field>
+      <ColorField label={t.bg} value={s.bg} onChange={(bg) => onStyle({ bg })} none={t.none} />
+      <Slider label={t.padding} value={s.padding ?? 0} min={0} max={60} onChange={(padding) => onStyle({ padding })} />
+      <Slider label={t.radius} value={s.radius ?? 0} min={0} max={40} onChange={(radius) => onStyle({ radius })} />
+      <Slider label={t.border} value={s.borderWidth ?? 0} min={0} max={8} onChange={(borderWidth) => onStyle({ borderWidth })} />
+      {(s.borderWidth ?? 0) > 0 && (
+        <ColorField label={t.borderColor} value={s.borderColor ?? "#d1d5db"} onChange={(borderColor) => onStyle({ borderColor })} />
+      )}
+    </>
   );
 }
 

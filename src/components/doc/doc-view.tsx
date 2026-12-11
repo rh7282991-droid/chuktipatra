@@ -11,6 +11,8 @@ import {
   type InvoiceData,
   type ItemsBlock,
   type PageStyle,
+  type RowBlock,
+  type RowColumn,
 } from "@/lib/doc/model";
 import { formatDate, formatMoney } from "@/lib/format";
 import type { Signature } from "@/lib/types";
@@ -57,6 +59,16 @@ export function pageCss(p: PageStyle): CSSProperties {
  * the top edge when it is the first block) while its text stays in line with
  * the rest of the page.
  */
+/** A row: its columns side by side. */
+export function rowCss(row: RowBlock): CSSProperties {
+  const align = row.valign === "center" ? "center" : row.valign === "bottom" ? "flex-end" : "flex-start";
+  return { display: "flex", gap: row.gap, alignItems: align };
+}
+/** One column of a row: its share of the width; its blocks stacked 12px apart. */
+export function colCss(c: RowColumn): CSSProperties {
+  return { flex: `${c.width} 1 0%`, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 };
+}
+
 export function bleedCss(block: Block, page: PageStyle, first: boolean, last = false): CSSProperties | undefined {
   if (!block.style.bleed) return undefined;
   const P = page.padding;
@@ -198,6 +210,18 @@ export function BlockView({
       return <ItemsView block={block} data={data} />;
     case "image":
       return <ImageView block={block} />;
+    case "row":
+      return (
+        <div style={{ ...css, ...rowCss(block) }}>
+          {block.columns.map((c, i) => (
+            <div key={i} style={colCss(c)}>
+              {c.blocks.map((x) => (
+                <BlockView key={x.id} block={x} signatures={signatures} names={names} data={data} />
+              ))}
+            </div>
+          ))}
+        </div>
+      );
     case "divider":
       return <DividerView block={block} />;
     case "spacer":

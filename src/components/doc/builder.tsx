@@ -3,12 +3,12 @@
 /* eslint-disable @next/next/no-img-element -- data URL images */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { saveDoc } from "@/app/actions/contracts";
 import { saveInvoiceDoc } from "@/app/actions/invoices";
 import { saveProposalDoc } from "@/app/actions/proposals";
 import { saveAsTemplate } from "@/app/actions/templates";
-import { bleedCss, BlockView, blockCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
+import { bleedCss, BlockView, blockCss, colCss, rowCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
 import { Editable, type EditableHandle } from "@/components/doc/editable";
 import { BlockInspector, PageInspector } from "@/components/doc/inspector";
 import { IconArrowLeft, IconTrash } from "@/components/icons";
@@ -26,7 +26,9 @@ import {
   type DocKind,
   type InvoiceData,
   type PageStyle,
+  type RowBlock,
 } from "@/lib/doc/model";
+import { cloneBlock, findBlock, insertBlock, moveBlock, removeBlock, sameSlot, updateBlock, type Place, type Slot } from "@/lib/doc/tree";
 import type { Dict, Lang } from "@/lib/i18n";
 
 /** Blocks that must stay in the document: the client signs in one, the other holds the invoice lines. */
@@ -42,6 +44,7 @@ const PALETTE: { type: BlockType | "logo"; icon: ReactNode }[] = [
   { type: "text", icon: <span className="text-base">¶</span> },
   { type: "list", icon: <span className="text-base">☰</span> },
   { type: "table", icon: <span className="text-base">▦</span> },
+  { type: "row", icon: <span className="text-base">▤</span> },
   { type: "columns", icon: <span className="text-base">▥</span> },
   { type: "image", icon: <span className="text-base">🖼</span> },
   { type: "logo", icon: <span className="text-base">◆</span> },
@@ -77,7 +80,9 @@ export function DocBuilder({
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [save, setSave] = useState<SaveState>("saved");
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [drop, setDrop] = useState<Place | null>(null);
+  /** An empty column the user clicked: the palette adds blocks there. */
+  const [slot, setSlot] = useState<Slot>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [templateDialog, setTemplateDialog] = useState<null | "save" | "finish">(null);
   const router = useRouter();
@@ -167,59 +172,70 @@ export function DocBuilder({
   }, [save]);
 
   // ---------------------------------------------------------------- block ops
+  // Blocks can live on the page or inside a row's columns: every operation goes through the tree helpers.
+  const withBlocks = (fn: (blocks: Block[]) => Block[]) => (d: Doc) => {
+    const blocks = fn(d.blocks);
+    return blocks === d.blocks ? d : { ...d, blocks };
+  };
   const patchBlock = (bid: string, patch: Partial<Block>, coalesce = "") =>
-    update((d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === bid ? ({ ...b, ...patch } as Block) : b)) }), coalesce);
+    update(withBlocks((bs) => updateBlock(bs, bid, (b) => ({ ...b, ...patch }) as Block)), coalesce);
   const patchStyle = (bid: string, s: Partial<BlockStyle>) =>
     update(
-      (d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === bid ? ({ ...b, style: { ...b.style, ...s } } as Block) : b)) }),
+      withBlocks((bs) => updateBlock(bs, bid, (b) => ({ ...b, style: { ...b.style, ...s } }) as Block)),
       `style-${bid}-${Object.keys(s).join()}`,
     );
   const patchPage = (p: Partial<PageStyle>) => update((d) => ({ ...d, page: { ...d.page, ...p } }), `page-${Object.keys(p).join()}`);
 
-  const insert = (type: BlockType | "logo", index?: number) => {
+  const select = (bid: string | null) => {
+    setSelected(bid);
+    setSlot(null);
+  };
+
+  const insert = (type: BlockType | "logo", place?: Place) => {
     if (type === "logo" && !logo) {
       window.alert(t.noLogo);
       return;
     }
     const block = type === "logo" ? { ...(newBlock("image", logo!) as Extract<Block, { type: "image" }>), width: 22 } : newBlock(type);
-    update((d) => {
-      const blocks = [...d.blocks];
-      const selIndex = selected ? blocks.findIndex((b) => b.id === selected) : -1;
-      const at = index ?? (selIndex >= 0 ? selIndex + 1 : blocks.length);
-      blocks.splice(at, 0, block);
-      return { ...d, blocks };
-    });
-    setSelected(block.id);
+    update(
+      withBlocks((bs) => {
+        let at: Place;
+        if (place) at = place;
+        else if (slot) at = { slot, index: Infinity };
+        else {
+          // After the selected block, in the same column; after a selected row on the page.
+          const f = selected ? findBlock(bs, selected) : null;
+          at = f ? { slot: f.place.slot, index: f.place.index + 1 } : { slot: null, index: bs.length };
+        }
+        // A row (or anything a column cannot hold) goes on the page, right after that row.
+        const rowIndex = at.slot ? bs.findIndex((b) => b.id === at.slot!.row) : -1;
+        return insertBlock(bs, at, block) ?? insertBlock(bs, { slot: null, index: rowIndex + 1 }, block) ?? bs;
+      }),
+    );
+    select(block.id);
     if (block.type === "heading" || block.type === "text") setFocusKey(block.id);
     if (block.type === "list") setFocusKey(`${block.id}:0`);
     if (block.type === "table") setFocusKey(`${block.id}:0:0`);
   };
 
-  const move = (bid: string, to: number) =>
-    update((d) => {
-      const from = d.blocks.findIndex((b) => b.id === bid);
-      if (from < 0) return d;
-      const blocks = [...d.blocks];
-      const [b] = blocks.splice(from, 1);
-      blocks.splice(to > from ? to - 1 : to, 0, b);
-      return blocks.every((x, i) => x === d.blocks[i]) ? d : { ...d, blocks };
-    });
+  const move = (bid: string, to: Place) => update(withBlocks((bs) => moveBlock(bs, bid, to)));
 
   const remove = (bid: string) => {
-    update((d) => ({ ...d, blocks: d.blocks.filter((b) => b.id !== bid || locked(b)) }));
-    setSelected(null);
+    update(
+      withBlocks((bs) => {
+        const f = findBlock(bs, bid);
+        return f && !locked(f.block) ? removeBlock(bs, bid) : bs;
+      }),
+    );
+    select(null);
   };
 
   const duplicate = (bid: string) => {
-    const copyId = uid();
-    update((d) => {
-      const i = d.blocks.findIndex((b) => b.id === bid);
-      if (i < 0 || locked(d.blocks[i])) return d;
-      const blocks = [...d.blocks];
-      blocks.splice(i + 1, 0, { ...structuredClone(d.blocks[i]), id: copyId });
-      return { ...d, blocks };
-    });
-    setSelected(copyId);
+    const f = findBlock(doc.blocks, bid);
+    if (!f || locked(f.block)) return;
+    const copy = cloneBlock(f.block);
+    update(withBlocks((bs) => insertBlock(bs, { slot: f.place.slot, index: f.place.index + 1 }, copy) ?? bs));
+    select(copy.id);
   };
 
   // Delete / Escape shortcuts when not typing.
@@ -231,7 +247,7 @@ export function DocBuilder({
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
-      } else if (e.key === "Escape") setSelected(null);
+      } else if (e.key === "Escape") select(null);
       else if ((e.key === "Delete" || e.key === "Backspace") && selected) {
         e.preventDefault();
         remove(selected);
@@ -245,37 +261,61 @@ export function DocBuilder({
   const drag = useRef<Drag>(null);
   const blockEls = useRef(new Map<string, HTMLElement>());
 
-  const indexAt = (y: number) => {
-    for (let i = 0; i < doc.blocks.length; i++) {
-      const el = blockEls.current.get(doc.blocks[i].id);
+  /** Drop position among these blocks for the pointer's height. */
+  const indexIn = (list: Block[], y: number) => {
+    for (let i = 0; i < list.length; i++) {
+      const el = blockEls.current.get(list[i].id);
       if (!el) continue;
       const r = el.getBoundingClientRect();
       if (y < r.top + r.height / 2) return i;
     }
-    return doc.blocks.length;
+    return list.length;
+  };
+  /** Columns take only simple blocks: not rows, signatures or the items block. */
+  const dragFitsColumn = () => {
+    const d = drag.current;
+    if (!d) return false;
+    if (d.kind === "new") return d.type !== "row";
+    const f = findBlock(doc.blocks, d.id);
+    return Boolean(f && f.block.type !== "row" && !locked(f.block));
+  };
+  const setDropIf = (p: Place) => {
+    if (!drop || drop.index !== p.index || !sameSlot(drop.slot, p.slot)) setDrop(p);
   };
 
   const onDragOver = (e: DragEvent) => {
     if (!drag.current) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = drag.current.kind === "new" ? "copy" : "move";
-    const i = indexAt(e.clientY);
-    if (i !== dropIndex) setDropIndex(i);
+    setDropIf({ slot: null, index: indexIn(doc.blocks, e.clientY) });
   };
-  const onDrop = (e: DragEvent) => {
+  const onColumnDragOver = (e: DragEvent, s: NonNullable<Slot>, list: Block[]) => {
+    if (!drag.current || !dragFitsColumn()) return; // falls through to the page
     e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = drag.current.kind === "new" ? "copy" : "move";
+    setDropIf({ slot: s, index: indexIn(list, e.clientY) });
+  };
+  const finishDrop = (e: DragEvent, place: Place) => {
+    e.preventDefault();
+    e.stopPropagation();
     const d = drag.current;
-    const i = dropIndex ?? indexAt(e.clientY);
     drag.current = null;
-    setDropIndex(null);
+    setDrop(null);
     if (!d) return;
-    if (d.kind === "new") insert(d.type, i);
-    else move(d.id, i);
+    if (d.kind === "new") insert(d.type, place);
+    else move(d.id, place);
+  };
+  const onDrop = (e: DragEvent) => finishDrop(e, drop && !drop.slot ? drop : { slot: null, index: indexIn(doc.blocks, e.clientY) });
+  const onColumnDrop = (e: DragEvent, s: NonNullable<Slot>, list: Block[]) => {
+    if (!dragFitsColumn()) return;
+    finishDrop(e, drop && sameSlot(drop.slot, s) ? drop : { slot: s, index: indexIn(list, e.clientY) });
   };
   const endDrag = () => {
     drag.current = null;
-    setDropIndex(null);
+    setDrop(null);
   };
+  const lineAt = (s: Slot, i: number) => Boolean(drop && drop.index === i && sameSlot(drop.slot, s));
 
   // ---------------------------------------------------------------- fit to width
   const stage = useRef<HTMLDivElement>(null);
@@ -288,7 +328,98 @@ export function DocBuilder({
     return () => ro.disconnect();
   }, []);
 
-  const sel = doc.blocks.find((b) => b.id === selected) ?? null;
+  const found = selected ? findBlock(doc.blocks, selected) : null;
+  const sel = found?.block ?? null;
+
+  /** One block on the canvas, with its frame (select, move, duplicate, delete, drag). */
+  const frame = (b: Block, at: Slot, i: number): ReactNode =>
+    preview ? (
+      <div key={b.id} style={{ marginBottom: at ? 0 : 12 }}>
+        <BlockView block={b} names={names} data={data} />
+      </div>
+    ) : (
+      <BlockFrame
+        key={b.id}
+        block={b}
+        selected={selected === b.id}
+        t={t}
+        refCb={(el) => (el ? blockEls.current.set(b.id, el) : blockEls.current.delete(b.id))}
+        onSelect={() => select(b.id)}
+        onUp={() => move(b.id, { slot: at, index: Math.max(0, i - 1) })}
+        onDown={() => move(b.id, { slot: at, index: i + 2 })}
+        onDuplicate={() => duplicate(b.id)}
+        onDelete={() => remove(b.id)}
+        onDragStart={(e) => {
+          e.stopPropagation();
+          drag.current = { kind: "move", id: b.id };
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", b.id);
+          const el = blockEls.current.get(b.id);
+          if (el) e.dataTransfer.setDragImage(el, 20, 20);
+        }}
+        onDragEnd={endDrag}
+      >
+        {b.type === "row" ? (
+          rowCanvas(b)
+        ) : (
+          <EditBlock
+            block={b}
+            names={names}
+            data={data}
+            t={t}
+            focusKey={focusKey}
+            clearFocus={() => setFocusKey(null)}
+            setFocusKey={setFocusKey}
+            patch={(p, key) => patchBlock(b.id, p, key)}
+          />
+        )}
+      </BlockFrame>
+    );
+
+  /** A row in the designer: its columns are drop zones holding their own blocks. */
+  const rowCanvas = (row: RowBlock): ReactNode => (
+    <div style={{ ...blockCss(row.style), ...rowCss(row) }}>
+      {row.columns.map((c, ci) => {
+        const s = { row: row.id, col: ci };
+        const active = sameSlot(slot, s);
+        return (
+          <div
+            key={ci}
+            style={{ ...colCss(c), gap: 0 }}
+            onDragOver={(e) => onColumnDragOver(e, s, c.blocks)}
+            onDrop={(e) => onColumnDrop(e, s, c.blocks)}
+            className={`min-h-14 rounded-md outline-offset-2 ${
+              active ? "outline-2 outline-brand-500" : "outline-1 outline-dashed outline-slate-300/80"
+            }`}
+          >
+            {c.blocks.map((x, j) => (
+              <Fragment key={x.id}>
+                {lineAt(s, j) && <DropLine />}
+                {frame(x, s, j)}
+              </Fragment>
+            ))}
+            {lineAt(s, c.blocks.length) && <DropLine />}
+            {!c.blocks.length && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelected(row.id);
+                  setSlot(s);
+                }}
+                className={`grid min-h-14 w-full place-items-center rounded-md px-2 py-3 text-center text-xs ${
+                  active ? "bg-brand-50 text-brand-800" : "text-slate-400 hover:bg-slate-50"
+                }`}
+                style={{ fontFamily: "sans-serif", lineHeight: 1.4 }}
+              >
+                {active ? t.row.active : `+ ${t.row.drop}`}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
   const saveLabel = { saved: t.saved, unsaved: t.unsaved, saving: t.saving, error: t.saveError }[save];
 
   return (
@@ -322,7 +453,7 @@ export function DocBuilder({
               type="button"
               onClick={() => {
                 setPreview(p);
-                setSelected(null);
+                select(null);
               }}
               className={`rounded-lg px-3 py-1 text-sm font-semibold ${preview === p ? "bg-white text-brand-800 shadow-sm" : "text-slate-600"}`}
             >
@@ -392,14 +523,14 @@ export function DocBuilder({
         <div
           ref={stage}
           className="min-w-0 overflow-x-hidden px-3 py-6 sm:py-8"
-          onClick={() => setSelected(null)}
+          onClick={() => select(null)}
         >
           <div style={{ width: PAGE_WIDTH, zoom }} className="mx-auto">
             <div
               onDragOver={preview ? undefined : onDragOver}
               onDrop={preview ? undefined : onDrop}
               onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropIndex(null);
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null);
               }}
               style={{ ...pageCss(doc.page), minHeight: 1123 }}
               className="flex flex-col shadow-[0_12px_40px_-12px_rgb(15_23_42/0.35)] ring-1 ring-slate-200"
@@ -411,46 +542,11 @@ export function DocBuilder({
               )}
               {doc.blocks.map((b, i) => (
                 <div key={b.id} style={bleedCss(b, doc.page, i === 0)}>
-                  {dropIndex === i && <DropLine />}
-                  {preview ? (
-                    <div style={{ marginBottom: 12 }}>
-                      <BlockView block={b} names={names} data={data} />
-                    </div>
-                  ) : (
-                    <BlockFrame
-                      block={b}
-                      selected={selected === b.id}
-                      t={t}
-                      refCb={(el) => (el ? blockEls.current.set(b.id, el) : blockEls.current.delete(b.id))}
-                      onSelect={() => setSelected(b.id)}
-                      onUp={() => move(b.id, Math.max(0, i - 1))}
-                      onDown={() => move(b.id, i + 2)}
-                      onDuplicate={() => duplicate(b.id)}
-                      onDelete={() => remove(b.id)}
-                      onDragStart={(e) => {
-                        drag.current = { kind: "move", id: b.id };
-                        e.dataTransfer.effectAllowed = "move";
-                        e.dataTransfer.setData("text/plain", b.id);
-                        const el = blockEls.current.get(b.id);
-                        if (el) e.dataTransfer.setDragImage(el, 20, 20);
-                      }}
-                      onDragEnd={endDrag}
-                    >
-                      <EditBlock
-                        block={b}
-                        names={names}
-                        data={data}
-                        t={t}
-                        focusKey={focusKey}
-                        clearFocus={() => setFocusKey(null)}
-                        setFocusKey={setFocusKey}
-                        patch={(p, key) => patchBlock(b.id, p, key)}
-                      />
-                    </BlockFrame>
-                  )}
+                  {lineAt(null, i) && <DropLine />}
+                  {frame(b, null, i)}
                 </div>
               ))}
-              {dropIndex === doc.blocks.length && <DropLine />}
+              {lineAt(null, doc.blocks.length) && <DropLine />}
             </div>
           </div>
         </div>
@@ -467,6 +563,7 @@ export function DocBuilder({
                   key={sel.id}
                   block={sel}
                   page={doc.page}
+                  nested={Boolean(found?.place.slot)}
                   t={t}
                   onStyle={(s) => patchStyle(sel.id, s)}
                   onBlock={(p) => patchBlock(sel.id, p, `block-${sel.id}-${Object.keys(p).join()}`)}

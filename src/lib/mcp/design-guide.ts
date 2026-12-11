@@ -42,6 +42,7 @@ A4, 794 px wide. page = { bg, color, font, size, padding }. padding 52–64 give
 - logo { width } — the freelancer's own logo from Settings (errors if they have none: then leave it out).
 - divider { line_style, width } — style.color + style.borderWidth. A short thick accent rule (width 10–14, borderWidth 3) looks refined.
 - spacer { height, style? } — breathing room. With style { bleed: true, bg } it becomes part of a colour band.
+- row { columns: [{ width, blocks: [...] }] (1–4), gap, valign, style } — an Elementor-style section: columns side by side, each with its own blocks (any block above, including logo and image; not row, signatures or items). width values are ratios (e.g. 70 + 30). valign top|center|bottom. The row's style (bg, padding, radius, border, bleed) boxes the whole row.
 - signatures (contracts only, exactly one, near the end) / items (proposals and invoices only, exactly one: the price lines and total, filled in from the data).
 
 ## Block style (any block)
@@ -64,8 +65,9 @@ ${PALETTE_TEXT}
 4. Callout for payment terms or a promise: text {bg: soft, padding 18, borderWidth 4, borderSide: left, borderColor: accent, radius 6}.
 5. Clean tables: { borderWidth 1, borderSide: bottom, borderColor: line, padding 10 } instead of boxed grids.
 6. Footer band (last block): text {bleed, bg: band, color: onBand, padding 18, align center, size 11, letterSpacing 1} with contact details.
-7. Editorial variant (no band): overline text, very large serif heading (size 44+), italic subtitle, a short accent divider, facts as columns with padding 0.
-8. Images: only when they add something (a project photo, the client's logo they gave you). Free photos: Unsplash links like https://images.unsplash.com/photo-…?w=1400&fm=jpg. Never use another company's logo unless the freelancer provided it or it is the client's own brand for their own document.
+7. Header row: row { valign: center, columns: [{ width: 78, blocks: [overline text, title heading] }, { width: 22, blocks: [logo {width: 70, style {align: right}}] }] } — title on the left, logo on the right (also inside a cover band: give the row style { bleed: true, bg: band, padding: 0 }). Also good: photo beside a paragraph, two-column "About us / Why us", contact details in 3 columns.
+8. Editorial variant (no band): overline text, very large serif heading (size 44+), italic subtitle, a short accent divider, facts as columns with padding 0.
+9. Images: only when they add something (a project photo, the client's logo they gave you). Free photos: Unsplash links like https://images.unsplash.com/photo-…?w=1400&fm=jpg. Never use another company's logo unless the freelancer provided it or it is the client's own brand for their own document.
 
 ## Rules of taste
 - One accent colour, one band colour, 2 fonts. Consistent sizes: body 14–15, section titles 20–24, cover title 34–44, labels 11.

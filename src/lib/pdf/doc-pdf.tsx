@@ -94,6 +94,21 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
   const s = block.style;
   const gap = { marginBottom: pt(12) };
   switch (block.type) {
+    case "row": {
+      const align = block.valign === "center" ? "center" : block.valign === "bottom" ? "flex-end" : "flex-start";
+      return (
+        <View style={[gap, boxStyle(s), { flexDirection: "row", alignItems: align, gap: pt(block.gap) }]} wrap={false}>
+          {block.columns.map((c, i) => (
+            // The last block's own bottom margin is taken back so columns line up.
+            <View key={i} style={{ flexGrow: c.width, flexShrink: 1, flexBasis: 0, marginBottom: c.blocks.length ? -pt(12) : 0 }}>
+              {c.blocks.map((x) => (
+                <PdfBlock key={x.id} block={x} signatures={signatures} names={names} />
+              ))}
+            </View>
+          ))}
+        </View>
+      );
+    }
     case "heading":
     case "text":
       return (
