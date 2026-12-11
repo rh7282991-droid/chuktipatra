@@ -10,6 +10,7 @@ import {
   type BlockStyle,
   type Doc,
   type FontId,
+  type PageStyle,
 } from "@/lib/doc/model";
 import { contractRef, formatDate, formatTimestamp } from "@/lib/format";
 import type { Contract, Signature } from "@/lib/types";
@@ -62,12 +63,30 @@ function boxStyle(s: BlockStyle): Style {
   const out: Style = {};
   if (s.bg && s.bg !== "transparent") out.backgroundColor = s.bg;
   if (s.padding) out.padding = pt(s.padding);
-  if (s.radius) out.borderRadius = pt(s.radius);
-  if (s.borderWidth) {
-    out.borderWidth = pt(s.borderWidth);
-    out.borderColor = s.borderColor ?? "#d1d5db";
-    out.borderStyle = "solid";
-  }
+  if (s.radius && !s.bleed) out.borderRadius = pt(s.radius);
+  Object.assign(out, borderStyle(s));
+  return out;
+}
+
+function borderStyle(s: BlockStyle): Style {
+  if (!s.borderWidth) return {};
+  const w = pt(s.borderWidth);
+  const out: Style = { borderColor: s.borderColor ?? "#d1d5db", borderStyle: "solid" };
+  if (!s.borderSide || s.borderSide === "all") out.borderWidth = w;
+  else if (s.borderSide === "left") out.borderLeftWidth = w;
+  else if (s.borderSide === "top") out.borderTopWidth = w;
+  else out.borderBottomWidth = w;
+  return out;
+}
+
+/** Full-width ("bleed") blocks reach the page edges; same rule as the web view. */
+function bleedStyle(block: Block, page: PageStyle, first: boolean): Style | null {
+  if (!block.style.bleed) return null;
+  const P = pt(page.padding);
+  const inner = block.type === "image" ? 0 : Math.max(0, P - pt(block.style.padding ?? 0));
+  const out: Style = { marginHorizontal: -P, paddingHorizontal: inner };
+  if (first) out.marginTop = -P;
+  if (block.style.bg && block.style.bg !== "transparent") out.backgroundColor = block.style.bg;
   return out;
 }
 
@@ -146,6 +165,28 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
     case "items":
       // Invoice-only block; contracts (the only PDFs made here) never contain it.
       return null;
+    case "columns": {
+      const card: Style = {
+        flex: 1,
+        padding: pt(s.padding ?? 0),
+        borderRadius: pt(s.radius ?? 0),
+        ...(s.bg && s.bg !== "transparent" && !s.bleed ? { backgroundColor: s.bg } : {}),
+        ...borderStyle(s),
+      };
+      const ts = textStyle(s);
+      return (
+        <View style={[gap, { flexDirection: "row" }]} wrap={false}>
+          {block.cells.map((c, i) => (
+            <View key={i} style={[card, { marginRight: i < block.cells.length - 1 ? pt(12) : 0 }]}>
+              <Text style={[ts, { color: block.accent, fontSize: pt((s.size ?? 15) * 0.7), fontWeight: 700, letterSpacing: 1.2, marginBottom: pt(4) }]}>
+                {c.label.toUpperCase()}
+              </Text>
+              <Text style={ts}>{c.text || " "}</Text>
+            </View>
+          ))}
+        </View>
+      );
+    }
     case "signatures": {
       const cols = [
         { label: block.leftLabel, sig: signatures.find((x) => x.party === "freelancer"), name: names.left },
@@ -211,9 +252,17 @@ export function DocPdf({
           paddingBottom: Math.max(pt(p.padding), 40),
         }}
       >
-        {doc.blocks.map((b) => (
-          <PdfBlock key={b.id} block={b} signatures={signatures} names={names} />
-        ))}
+        {doc.blocks.map((b, i) => {
+          const bleed = bleedStyle(b, p, i === 0);
+          const block = <PdfBlock key={b.id} block={b} signatures={signatures} names={names} />;
+          return bleed ? (
+            <View key={b.id} style={bleed}>
+              {block}
+            </View>
+          ) : (
+            block
+          );
+        })}
 
         {ordered.length > 0 && (
           <View style={{ marginTop: 14, borderTopWidth: 0.5, borderTopColor: "#cbd5e1", paddingTop: 6 }} wrap={false}>

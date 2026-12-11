@@ -8,7 +8,7 @@ import { saveDoc } from "@/app/actions/contracts";
 import { saveInvoiceDoc } from "@/app/actions/invoices";
 import { saveProposalDoc } from "@/app/actions/proposals";
 import { saveAsTemplate } from "@/app/actions/templates";
-import { BlockView, blockCss, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
+import { bleedCss, BlockView, blockCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
 import { Editable, type EditableHandle } from "@/components/doc/editable";
 import { BlockInspector, PageInspector } from "@/components/doc/inspector";
 import { IconArrowLeft, IconTrash } from "@/components/icons";
@@ -42,6 +42,7 @@ const PALETTE: { type: BlockType | "logo"; icon: ReactNode }[] = [
   { type: "text", icon: <span className="text-base">¶</span> },
   { type: "list", icon: <span className="text-base">☰</span> },
   { type: "table", icon: <span className="text-base">▦</span> },
+  { type: "columns", icon: <span className="text-base">▥</span> },
   { type: "image", icon: <span className="text-base">🖼</span> },
   { type: "logo", icon: <span className="text-base">◆</span> },
   { type: "divider", icon: <span className="text-base">—</span> },
@@ -409,7 +410,7 @@ export function DocBuilder({
                 </div>
               )}
               {doc.blocks.map((b, i) => (
-                <div key={b.id}>
+                <div key={b.id} style={bleedCss(b, doc.page, i === 0)}>
                   {dropIndex === i && <DropLine />}
                   {preview ? (
                     <div style={{ marginBottom: 12 }}>
@@ -912,6 +913,25 @@ function EditBlock({
 
     case "items":
       return <ItemsView block={block} data={data} />;
+
+    case "columns": {
+      const setCell = (i: number, key: "label" | "text", v: string) =>
+        patch({ cells: block.cells.map((c, j) => (j === i ? { ...c, [key]: v } : c)) } as Partial<Block>, `cell-${block.id}-${i}-${key}`);
+      return (
+        <ColumnsView
+          block={block}
+          data={data}
+          edit={{
+            label: (i) => (
+              <Editable ref={reg(`${block.id}:${i}:l`)} value={block.cells[i].label} onChange={(v) => setCell(i, "label", v)} placeholder="Label" />
+            ),
+            text: (i) => (
+              <Editable ref={reg(`${block.id}:${i}:t`)} value={block.cells[i].text} onChange={(v) => setCell(i, "text", v)} placeholder={t.phText} />
+            ),
+          }}
+        />
+      );
+    }
   }
 }
 

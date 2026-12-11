@@ -2,6 +2,7 @@
  * Ready-made designed contracts. Each one is an ordinary document the user
  * can change freely in the designer; [square brackets] mark what to fill in.
  */
+import { coverBand, facts, PALETTES } from "@/lib/doc/kit";
 import { uid, type Block, type BlockStyle, type Doc, type PageStyle } from "@/lib/doc/model";
 
 export interface TemplateContext {
@@ -76,23 +77,16 @@ function emerald(ctx: TemplateContext): Doc {
     v: 1,
     page,
     blocks: [
-      ...logo(ctx, 18, "left"),
-      heading("FREELANCE SERVICE AGREEMENT", {
-        bg: "#0b5240", color: "#ffffff", padding: 26, radius: 12, align: "center", size: 24, letterSpacing: 2, font: "montserrat",
-      }),
+      ...coverBand(PALETTES.emerald, { overline: `Agreement  ·  ${ctx.date}`, title: "Freelance Service Agreement", subtitle: ctx.title, titleSize: 34 }),
+      ...logo(ctx, 14, "right"),
+      facts(PALETTES.emerald, [
+        ["Client", ctx.clientName],
+        ["Total fee", money(ctx)],
+        ["Delivery", "[delivery date]"],
+      ]),
       text(`This agreement is made on ${ctx.date} between ${ctx.freelancerName} (the "Freelancer") and ${ctx.clientName} (the "Client").`, {
-        align: "center", color: "#4b5563", italic: true,
+        color: "#4b5563", italic: true,
       }),
-      table(
-        [
-          ["Project", ctx.title],
-          ["Client", ctx.clientName],
-          ["Total fee", money(ctx)],
-          ["Start date", "[start date]"],
-          ["Delivery date", "[delivery date]"],
-        ],
-        { borderColor: "#cfe8df", bg: "#f7fcfa" },
-      ),
       ...sec(1, "Scope of work"),
       text("The Freelancer will provide the following services: [describe the work in a few clear sentences]. Anything not listed here is outside the scope and will be quoted separately."),
       ...sec(2, "Deliverables"),
@@ -133,9 +127,20 @@ function midnight(ctx: TemplateContext): Doc {
     v: 1,
     page,
     blocks: [
-      heading("Website & Software\nDevelopment Agreement", { bg: "#111827", color: "#ffffff", padding: 32, radius: 6, size: 30, font: "montserrat" }),
-      text(`${ctx.title}  ·  Prepared for ${ctx.clientName}  ·  ${ctx.date}`, { color: "#c9a227", uppercase: true, letterSpacing: 1.5, size: 11, bold: true }),
-      ...logo(ctx, 16, "right"),
+      ...coverBand(PALETTES.midnight, {
+        overline: `Development agreement  ·  ${ctx.date}`,
+        title: "Website & Software\nDevelopment Agreement",
+        subtitle: `${ctx.title}  ·  Prepared for ${ctx.clientName}`,
+        titleSize: 32,
+        top: 52,
+        bottom: 36,
+      }),
+      ...logo(ctx, 14, "right"),
+      facts(PALETTES.midnight, [
+        ["Developer", ctx.freelancerName],
+        ["Client", ctx.clientName],
+        ["Total", money(ctx)],
+      ]),
       ...sec("Project overview"),
       text(`${ctx.freelancerName} (the "Developer") will design and build [what is being built] for ${ctx.clientName} (the "Client"), as described in this agreement.`),
       ...sec("Milestones and payments"),
@@ -271,8 +276,13 @@ function bangla(ctx: TemplateContext): Doc {
     v: 1,
     page,
     blocks: [
-      ...logo(ctx, 18, "center"),
-      heading("সেবা প্রদান চুক্তিপত্র", { bg: "#006a4e", color: "#ffffff", padding: 24, radius: 12, align: "center", size: 30, font: "noto-serif-bengali" }),
+      ...coverBand(PALETTES.bangla, { overline: `চুক্তিপত্র  ·  ${bnDate(ctx.date)}`, title: "সেবা প্রদান চুক্তিপত্র", subtitle: ctx.title, align: "center", titleSize: 34 }),
+      ...logo(ctx, 16, "center"),
+      facts(PALETTES.bangla, [
+        ["সেবাদাতা", ctx.freelancerName],
+        ["ক্লায়েন্ট", ctx.clientName],
+        ["মোট মূল্য", amount],
+      ]),
       text(`আজ ${bnDate(ctx.date)} তারিখে ${ctx.freelancerName} (এরপর "সেবাদাতা") এবং ${ctx.clientName} (এরপর "ক্লায়েন্ট")-এর মধ্যে নিচের শর্তে এই চুক্তি সম্পাদিত হলো।`, { align: "center", color: "#4b5563" }),
       ...sec(1, "কাজের বিবরণ"),
       text(`প্রকল্প: ${ctx.title}। সেবাদাতা ক্লায়েন্টের জন্য [কাজের বিস্তারিত বিবরণ] সম্পন্ন করবেন। এখানে উল্লেখ নেই এমন কাজ আলাদা চুক্তি বা মূল্যে করা হবে।`),
@@ -314,9 +324,8 @@ function creative(ctx: TemplateContext): Doc {
     v: 1,
     page,
     blocks: [
-      ...logo(ctx, 16, "left"),
-      heading("Design & Branding Agreement", { bg: "#7c3aed", color: "#ffffff", padding: 30, radius: 20, align: "center", size: 28 }),
-      text(`${ctx.title} — for ${ctx.clientName}`, { align: "center", color: "#7c3aed", bold: true }),
+      ...coverBand(PALETTES.violet, { overline: `${ctx.title}  ✦`, title: "Design & Branding Agreement", subtitle: `For ${ctx.clientName}`, titleSize: 32 }),
+      ...logo(ctx, 14, "right"),
       text(`Made on ${ctx.date} between ${ctx.freelancerName} (the "Designer") and ${ctx.clientName} (the "Client").`, { align: "center", color: "#6b7280", size: 13 }),
       ...sec("The brief"),
       text("[Describe the brand, the audience and the goal of the project in a few sentences.]"),

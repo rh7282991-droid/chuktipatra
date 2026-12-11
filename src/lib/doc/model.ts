@@ -60,7 +60,13 @@ export interface BlockStyle {
   borderColor?: string;
   lineHeight?: number;
   letterSpacing?: number;
+  /** Full page width, edge to edge (a colour band or a cover image). On the first block it also reaches the top edge. */
+  bleed?: boolean;
+  /** Which sides get the border (default all): "left" makes a callout bar, "bottom" an underline rule. */
+  borderSide?: BorderSide;
 }
+
+export type BorderSide = "all" | "left" | "top" | "bottom";
 
 interface Base {
   id: string;
@@ -74,6 +80,13 @@ export type ImageBlock = Base & { type: "image"; src: string; width: number };
 export type DividerBlock = Base & { type: "divider"; lineStyle: "solid" | "dashed" | "dotted"; width: number };
 export type SpacerBlock = Base & { type: "spacer"; height: number };
 export type SignaturesBlock = Base & { type: "signatures"; leftLabel: string; rightLabel: string };
+/** 1–4 cards side by side, each a small label over its text (key facts, stats, contact details). */
+export type ColumnsBlock = Base & {
+  type: "columns";
+  cells: { label: string; text: string }[];
+  /** Colour of the small labels. */
+  accent: string;
+};
 /** Invoices only: the invoice's lines and total, filled in from the invoice's data. */
 export type ItemsBlock = Base & {
   type: "items";
@@ -93,6 +106,7 @@ export type Block =
   | DividerBlock
   | SpacerBlock
   | SignaturesBlock
+  | ColumnsBlock
   | ItemsBlock;
 export type BlockType = Block["type"];
 
@@ -185,6 +199,18 @@ export function newBlock(type: BlockType, src = ""): Block {
       return { id, type, height: 32, style: {} };
     case "signatures":
       return { id, type, leftLabel: "Freelancer", rightLabel: "Client", style: {} };
+    case "columns":
+      return {
+        id,
+        type,
+        cells: [
+          { label: "Label", text: "" },
+          { label: "Label", text: "" },
+          { label: "Label", text: "" },
+        ],
+        accent: "#006a4e",
+        style: { bg: "#f8fafc", padding: 16, radius: 12, lineHeight: 1.45 },
+      };
     case "items":
       return {
         id,
@@ -205,6 +231,7 @@ export function docPlainText(doc: Doc): string {
     if (b.type === "heading" || b.type === "text") out.push(b.text);
     else if (b.type === "list") b.items.forEach((it, i) => out.push(`${b.ordered ? `${i + 1}.` : "-"} ${it}`));
     else if (b.type === "table") b.rows.forEach(([k, v]) => out.push(`${k}: ${v}`));
+    else if (b.type === "columns") b.cells.forEach((c) => out.push(`${c.label}: ${c.text}`));
     else if (b.type === "signatures") out.push(`[Signatures: ${b.leftLabel} / ${b.rightLabel}]`);
     else if (b.type === "items") out.push("[Invoice items]");
   }

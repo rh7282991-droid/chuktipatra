@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { deleteTemplate } from "@/app/actions/templates";
-import { BlockView, pageCss } from "@/components/doc/doc-view";
+import { bleedCss, BlockView, pageCss } from "@/components/doc/doc-view";
 import { IconTrash } from "@/components/icons";
 import { sampleInvoiceData } from "@/lib/doc/invoice-fields";
 import { buildInvoiceTemplate, INVOICE_TEMPLATES } from "@/lib/doc/invoice-templates";
@@ -42,8 +42,8 @@ function Thumb({ doc, data }: { doc: Doc | null; data?: InvoiceData | null }) {
           {doc ? (
             <div style={{ width: PAGE_WIDTH, transform: `scale(${SCALE})`, transformOrigin: "top left" }}>
               <div style={{ ...pageCss(doc.page), minHeight: 1123 }} className="flex flex-col">
-                {doc.blocks.map((b) => (
-                  <div key={b.id} style={{ marginBottom: 12 }}>
+                {doc.blocks.map((b, i) => (
+                  <div key={b.id} style={{ paddingBottom: 12, ...bleedCss(b, doc.page, i === 0) }}>
                     <BlockView block={b} names={{ left: "Your Name", right: "Nova Studio" }} data={data} />
                   </div>
                 ))}

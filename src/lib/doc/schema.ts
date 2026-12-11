@@ -22,6 +22,8 @@ const style = z
     borderColor: color.optional(),
     lineHeight: num(0.8, 3).optional(),
     letterSpacing: num(-5, 30).optional(),
+    bleed: z.boolean().optional(),
+    borderSide: z.enum(["all", "left", "top", "bottom"]).optional(),
   })
   .strict();
 
@@ -43,6 +45,15 @@ const block = z.discriminatedUnion("type", [
     .strict(),
   z.object({ id, style, type: z.literal("spacer"), height: num(2, 600) }).strict(),
   z.object({ id, style, type: z.literal("signatures"), leftLabel: text(80), rightLabel: text(80) }).strict(),
+  z
+    .object({
+      id,
+      style,
+      type: z.literal("columns"),
+      cells: z.array(z.object({ label: text(200), text: text(2000) }).strict()).min(1).max(4),
+      accent: color,
+    })
+    .strict(),
   z
     .object({
       id,

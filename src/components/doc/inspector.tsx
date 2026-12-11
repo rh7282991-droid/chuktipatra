@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { DOC_FONTS, fontStack, SWATCHES, type Align, type Block, type BlockStyle, type FontId, type PageStyle } from "@/lib/doc/model";
+import { DOC_FONTS, fontStack, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle } from "@/lib/doc/model";
 import type { Dict } from "@/lib/i18n";
 import { resizeImage } from "@/lib/image-resize";
 
@@ -229,6 +229,7 @@ export function BlockInspector({
     block.type === "list" ||
     block.type === "table" ||
     block.type === "signatures" ||
+    block.type === "columns" ||
     block.type === "items";
 
   return (
@@ -257,7 +258,10 @@ export function BlockInspector({
       )}
 
       {block.type === "spacer" && (
-        <Slider label={t.height} value={block.height} min={4} max={300} step={2} onChange={(height) => onBlock({ height } as Partial<Block>)} />
+        <>
+          <Slider label={t.height} value={block.height} min={4} max={300} step={2} onChange={(height) => onBlock({ height } as Partial<Block>)} />
+          <ColorField label={t.bg} value={s.bg} onChange={(bg) => onStyle({ bg })} none={t.none} />
+        </>
       )}
 
       {block.type === "signatures" && (
@@ -306,6 +310,37 @@ export function BlockInspector({
           </Field>
           <ColorField label={t.accent} value={block.accent} onChange={(accent) => onBlock({ accent: accent ?? "#006a4e" } as Partial<Block>)} />
         </>
+      )}
+
+      {block.type === "columns" && (
+        <>
+          <Field label={t.cells}>
+            <Seg
+              value={String(block.cells.length) as "1" | "2" | "3" | "4"}
+              onChange={(v) => {
+                const n = Number(v);
+                const cells = block.cells.slice(0, n);
+                while (cells.length < n) cells.push({ label: "Label", text: "" });
+                onBlock({ cells } as Partial<Block>);
+              }}
+              options={(["1", "2", "3", "4"] as const).map((v) => ({ v, label: v }))}
+            />
+          </Field>
+          <ColorField label={t.accent} value={block.accent} onChange={(accent) => onBlock({ accent: accent ?? "#006a4e" } as Partial<Block>)} />
+        </>
+      )}
+
+      {(textual || block.type === "image" || block.type === "spacer") && block.type !== "signatures" && block.type !== "items" && (
+        <Field label={t.bleed}>
+          <Seg
+            value={s.bleed ? "on" : "off"}
+            onChange={(v) => onStyle({ bleed: v === "on" ? true : undefined })}
+            options={[
+              { v: "off", label: t.bleedOff },
+              { v: "on", label: t.bleedOn },
+            ]}
+          />
+        </Field>
       )}
 
       {block.type === "list" && (
@@ -366,7 +401,21 @@ export function BlockInspector({
           <Slider label={t.radius} value={s.radius ?? 0} min={0} max={40} onChange={(radius) => onStyle({ radius })} />
           <Slider label={t.border} value={s.borderWidth ?? 0} min={0} max={8} onChange={(borderWidth) => onStyle({ borderWidth })} />
           {(s.borderWidth ?? 0) > 0 && (
-            <ColorField label={t.borderColor} value={s.borderColor ?? "#d1d5db"} onChange={(borderColor) => onStyle({ borderColor })} />
+            <>
+              <ColorField label={t.borderColor} value={s.borderColor ?? "#d1d5db"} onChange={(borderColor) => onStyle({ borderColor })} />
+              <Field label={t.borderSide}>
+                <Seg
+                  value={s.borderSide ?? "all"}
+                  onChange={(borderSide: BorderSide) => onStyle({ borderSide: borderSide === "all" ? undefined : borderSide })}
+                  options={[
+                    { v: "all", label: "▢", title: t.sides.all },
+                    { v: "left", label: "▏", title: t.sides.left },
+                    { v: "top", label: "▔", title: t.sides.top },
+                    { v: "bottom", label: "▁", title: t.sides.bottom },
+                  ]}
+                />
+              </Field>
+            </>
           )}
           <Slider label={t.lineHeight} value={s.lineHeight ?? 1.5} min={0.9} max={2.6} step={0.05} unit="" onChange={(lineHeight) => onStyle({ lineHeight })} />
           <Slider label={t.letterSpacing} value={s.letterSpacing ?? 0} min={-2} max={12} step={0.5} onChange={(letterSpacing) => onStyle({ letterSpacing })} />

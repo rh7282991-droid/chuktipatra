@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element -- images are data URLs */
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   fillFields,
   fontStack,
   PAGE_WIDTH,
   type Block,
   type BlockStyle,
+  type ColumnsBlock,
   type Doc,
   type InvoiceData,
   type ItemsBlock,
@@ -27,8 +28,14 @@ export function blockCss(s: BlockStyle): CSSProperties {
   if (s.color) css.color = s.color;
   if (s.bg && s.bg !== "transparent") css.backgroundColor = s.bg;
   if (s.padding) css.padding = s.padding;
-  if (s.radius) css.borderRadius = s.radius;
-  if (s.borderWidth) css.border = `${s.borderWidth}px solid ${s.borderColor ?? "#d1d5db"}`;
+  if (s.radius && !s.bleed) css.borderRadius = s.radius;
+  if (s.borderWidth) {
+    const line = `${s.borderWidth}px solid ${s.borderColor ?? "#d1d5db"}`;
+    if (!s.borderSide || s.borderSide === "all") css.border = line;
+    else if (s.borderSide === "left") css.borderLeft = line;
+    else if (s.borderSide === "top") css.borderTop = line;
+    else css.borderBottom = line;
+  }
   if (s.lineHeight) css.lineHeight = s.lineHeight;
   if (s.letterSpacing) css.letterSpacing = s.letterSpacing;
   return css;
@@ -43,6 +50,68 @@ export function pageCss(p: PageStyle): CSSProperties {
     padding: p.padding,
     lineHeight: 1.5,
   };
+}
+
+/**
+ * Wrapper CSS for a full-width ("bleed") block: it reaches the page edges (and
+ * the top edge when it is the first block) while its text stays in line with
+ * the rest of the page.
+ */
+export function bleedCss(block: Block, page: PageStyle, first: boolean, last = false): CSSProperties | undefined {
+  if (!block.style.bleed) return undefined;
+  const P = page.padding;
+  const inner = block.type === "image" ? 0 : Math.max(0, P - (block.style.padding ?? 0));
+  const bg = block.style.bg && block.style.bg !== "transparent" ? block.style.bg : undefined;
+  return {
+    marginLeft: -P,
+    marginRight: -P,
+    ...(first ? { marginTop: -P } : {}),
+    // A closing band (e.g. contact details) sits on the bottom edge.
+    ...(last ? { marginBottom: -P, marginTop: "auto" } : {}),
+    paddingLeft: inner,
+    paddingRight: inner,
+    backgroundColor: bg,
+    // Covers the hairline seam between stacked bands at fractional pixel positions.
+    ...(bg ? { boxShadow: `0 1px 0 0 ${bg}`, position: "relative" as const } : {}),
+  };
+}
+
+/** Cards side by side. `edit` swaps the label/text for editable fields (designer). */
+export function ColumnsView({
+  block,
+  data,
+  edit,
+}: {
+  block: ColumnsBlock;
+  data?: InvoiceData | null;
+  edit?: { label: (i: number) => ReactNode; text: (i: number) => ReactNode };
+}) {
+  const s = block.style;
+  const { bg, padding, radius, borderWidth, borderColor, borderSide, bleed, ...textStyle } = s;
+  const cardBg = bg && bg !== "transparent" ? bg : undefined;
+  const card: CSSProperties = {
+    flex: "1 1 0",
+    minWidth: 0,
+    padding: padding ?? 0,
+    borderRadius: radius ?? 0,
+    backgroundColor: bleed ? undefined : cardBg,
+    ...blockCss({ borderWidth, borderColor, borderSide }),
+  };
+  return (
+    <div style={{ ...blockCss(textStyle), display: "flex", gap: 12 }}>
+      {block.cells.map((c, i) => (
+        <div key={i} style={card}>
+          <div
+            style={{ color: block.accent, fontSize: "0.7em", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 4 }}
+            className="break-words whitespace-pre-wrap"
+          >
+            {edit ? edit.label(i) : fillFields(c.label, data)}
+          </div>
+          <div className="break-words whitespace-pre-wrap">{edit ? edit.text(i) : fillFields(c.text, data)}</div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export interface SignatureNames {
@@ -135,6 +204,8 @@ export function BlockView({
       return <div style={{ height: block.height }} />;
     case "signatures":
       return <SignaturesView block={block} signatures={signatures} names={names} />;
+    case "columns":
+      return <ColumnsView block={block} data={data} />;
   }
 }
 
@@ -268,9 +339,12 @@ export function DocView({
 }) {
   return (
     <div className={className}>
-      <article style={{ ...pageCss(doc.page), maxWidth: PAGE_WIDTH, minHeight: 600 }} className="mx-auto flex flex-col gap-3">
-        {doc.blocks.map((b) => (
-          <BlockView key={b.id} block={b} signatures={signatures} names={names} data={data} />
+      <article style={{ ...pageCss(doc.page), maxWidth: PAGE_WIDTH, minHeight: 600 }} className="mx-auto flex flex-col">
+        {/* The 12px gap sits inside each wrapper, so back-to-back full-width bands join up. */}
+        {doc.blocks.map((b, i) => (
+          <div key={b.id} style={{ paddingBottom: 12, ...bleedCss(b, doc.page, i === 0, i === doc.blocks.length - 1) }}>
+            <BlockView block={b} signatures={signatures} names={names} data={data} />
+          </div>
         ))}
       </article>
     </div>
