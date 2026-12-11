@@ -4,8 +4,17 @@ import { SettingsForm } from "@/components/settings-form";
 import type { ApiKeyRow } from "@/lib/api-keys";
 import { getBranding } from "@/lib/branding";
 import { getDict } from "@/lib/i18n";
-import { siteUrl } from "@/lib/signing";
+import { headers } from "next/headers";
 import { createClient, getUser } from "@/lib/supabase/server";
+
+/** The address this page is open on, so the MCP link is right on any domain. */
+async function currentOrigin(): Promise<string> {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000").split(",")[0].trim();
+  const local = host.startsWith("localhost") || host.startsWith("127.");
+  const proto = (h.get("x-forwarded-proto") ?? (local ? "http" : "https")).split(",")[0].trim();
+  return `${proto}://${host}`;
+}
 
 export default async function SettingsPage() {
   const { t } = await getDict();
@@ -21,7 +30,7 @@ export default async function SettingsPage() {
     <div className="space-y-6">
       <PageHeader title={t.crm.settings.title} subtitle={t.crm.settings.subtitle} />
       <SettingsForm initial={branding} t={t.crm.settings} />
-      <ApiKeysPanel keys={(keys ?? []) as ApiKeyRow[]} apps={(apps ?? []) as ConnectedApp[]} mcpUrl={`${siteUrl()}/api/mcp`} t={t.mcp} />
+      <ApiKeysPanel keys={(keys ?? []) as ApiKeyRow[]} apps={(apps ?? []) as ConnectedApp[]} mcpUrl={`${await currentOrigin()}/api/mcp`} t={t.mcp} />
     </div>
   );
 }
