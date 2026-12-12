@@ -91,7 +91,7 @@ export default async function Home() {
         <div className="pointer-events-none absolute -top-32 -right-24 size-[30rem] rounded-full bg-brand-400/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-amber-400/10 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-32 sm:px-6 sm:pt-20 sm:pb-40 lg:grid-cols-[1.05fr_1fr]">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24 lg:grid-cols-[1.05fr_1fr]">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-3.5 py-1 text-xs font-bold tracking-wide text-brand-950">
               <span className="size-1.5 rounded-full bg-seal-600" />
@@ -129,19 +129,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-
-      {/* ---------------- Numbers, overlapping the hero ---------------- */}
-      <div className="relative z-10 mx-auto -mt-20 max-w-5xl px-4 sm:-mt-24 sm:px-6">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-slate-200 shadow-[0_24px_50px_-24px_rgb(5_36_28/0.45)] ring-1 ring-slate-200 md:grid-cols-4">
-          {L.stats.map((s) => (
-            <div key={s.label} className="bg-white px-4 py-6 text-center">
-              <dt className="sr-only">{s.label}</dt>
-              <dd className="text-4xl font-extrabold text-brand-700 tabular-nums">{s.value}</dd>
-              <dd className="mt-1.5 text-sm text-slate-600">{s.label}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
 
       {/* ---------------- Who it's for ---------------- */}
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
