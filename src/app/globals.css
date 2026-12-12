@@ -118,19 +118,6 @@
   background-size: 18px 18px;
 }
 
-/* Faint square grid for dark marketing bands. */
-@utility bg-grid {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
-
-/* Bright call-to-action with a pressed-down base, used on the landing page. */
-@utility btn-gold {
-  @apply btn rounded-xl bg-amber-400 px-6 py-3.5 text-base font-bold text-brand-950 shadow-[0_4px_0_#b7791f] hover:bg-amber-300 active:translate-y-[3px] active:shadow-[0_1px_0_#b7791f];
-}
-
 /* Signature stroke drawing animation used on the landing page. */
 @keyframes draw {
   from {

@@ -1,164 +1,61 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { DealChat } from "@/components/deal-chat";
-import { HeroFlow } from "@/components/hero-flow";
-import {
-  IconArrowRight,
-  IconCheck,
-  IconFile,
-  IconFingerprint,
-  IconLanguage,
-  IconPen,
-  IconReceipt,
-  IconShield,
-  IconUsers,
-} from "@/components/icons";
+import { LinkDemo } from "@/components/link-demo";
 import { getDict } from "@/lib/i18n";
 import { getUser } from "@/lib/supabase/server";
 
-const featureIcons = [IconPen, IconFile, IconFingerprint, IconUsers, IconReceipt, IconLanguage];
-// Each feature card gets its own top rule, so the grid doesn't read as one repeated tile.
-const featureTones = [
-  "border-t-brand-600",
-  "border-t-amber-400",
-  "border-t-sky-500",
-  "border-t-brand-600",
-  "border-t-amber-400",
-  "border-t-sky-500",
-];
+const h2 = "text-3xl leading-[1.3] font-extrabold tracking-tight text-ink sm:text-[2.6rem]";
+const wrap = "mx-auto max-w-6xl px-4 sm:px-6";
 
-/** Small yellow tag above a section title. */
-function Tag({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300/70">
-      {children}
-    </span>
-  );
-}
-
-/** Centered section heading: tag, a bold line with one coloured phrase, optional text. */
-function SectionHead({
-  tag,
-  before,
-  accent,
-  after,
-  text,
-  dark,
-}: {
-  tag: string;
-  before: string;
-  accent: string;
-  after?: string;
-  text?: string;
-  dark?: boolean;
-}) {
-  return (
-    <div className="mx-auto max-w-3xl text-center">
-      <Tag>{tag}</Tag>
-      <h2
-        className={`mt-4 text-3xl leading-[1.25] font-extrabold tracking-tight sm:text-[2.6rem] ${
-          dark ? "text-white" : "text-ink"
-        }`}
-      >
-        {before} <span className={dark ? "text-amber-300" : "text-brand-700"}>{accent}</span>
-        {after ? ` ${after}` : ""}
-      </h2>
-      {text && <p className={`mt-3 text-lg ${dark ? "text-brand-100" : "text-slate-600"}`}>{text}</p>}
-    </div>
-  );
-}
+// Who does what: one row per lane on wide screens, one indented list on phones.
+const laneStyle = {
+  you: { row: 1, block: "bg-brand-800 text-white", who: "text-brand-200" },
+  client: { row: 2, block: "bg-white text-ink ring-1 ring-slate-300 ring-inset max-md:ml-8", who: "text-slate-500" },
+  auto: { row: 3, block: "bg-brand-200 text-brand-950 max-md:ml-16", who: "text-brand-800" },
+} as const;
 
 export default async function Home() {
   if (await getUser()) redirect("/dashboard");
-  const { lang, t } = await getDict();
+  const { t } = await getDict();
   const L = t.landing;
-  const num = (n: number) => n.toLocaleString(lang === "bn" ? "bn-BD" : "en", { minimumIntegerDigits: 2 });
+  const lanes = { you: L.how.you, client: L.how.client, auto: L.how.auto };
 
   return (
     <>
-      {/* ---------------- Announcement strip ---------------- */}
-      <div className="bg-brand-950 px-4 py-2.5 text-center text-sm text-brand-100">
-        <span className="mr-2 rounded bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-brand-950">NEW</span>
-        {L.announce}
-        <Link href="#how" className="ml-2 font-bold text-amber-300 underline-offset-4 hover:underline">
-          {L.announceLink} →
-        </Link>
-      </div>
-
-      {/* ---------------- Hero ---------------- */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-brand-700 text-white">
-        <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_92%)]" />
-        <div className="pointer-events-none absolute -top-32 -right-24 size-[30rem] rounded-full bg-brand-400/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 -left-24 size-96 rounded-full bg-amber-400/10 blur-3xl" />
-
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-24 lg:grid-cols-[1.05fr_1fr]">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-3.5 py-1 text-xs font-bold tracking-wide text-brand-950">
-              <span className="size-1.5 rounded-full bg-seal-600" />
-              {L.eyebrow}
-            </span>
-            <h1 className="mt-6 text-[2.5rem] leading-[1.15] font-extrabold tracking-tight sm:text-5xl xl:text-[3.6rem]">
-              {L.heroTop}
-              <span className="mt-1 block text-amber-300">{L.heroAccent}</span>
-            </h1>
-            <p className="mt-5 flex flex-wrap items-center gap-x-2.5 text-lg font-bold text-white/90">
-              {L.heroSub.map((s, i) => (
-                <span key={s} className="flex items-center gap-2.5">
-                  {i > 0 && <IconArrowRight size={16} className="text-amber-300" />}
-                  {s}
-                </span>
-              ))}
-            </p>
-            <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-brand-100">{L.heroText}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href="/signup" className="btn-gold">
-                {L.ctaPrimary}
-                <IconArrowRight size={18} />
-              </Link>
+      {/* ---------------- The promise, and the link itself to try ---------------- */}
+      <section className="relative">
+        <div className="absolute inset-x-0 top-0 bottom-28 bg-brand-800 lg:bottom-14" aria-hidden />
+        <div className={`relative ${wrap} pt-12 sm:pt-16`}>
+          <h1 className="text-[2.75rem] leading-[1.2] font-extrabold tracking-tight text-white sm:text-7xl sm:leading-[1.2] lg:text-[5.5rem]">
+            {L.title}
+          </h1>
+          <div className="mt-6 grid gap-10 sm:mt-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14">
+            <div>
+              <p className="max-w-lg text-lg leading-relaxed text-brand-100">{L.text}</p>
               <Link
-                href="#how"
-                className="btn rounded-xl px-6 py-3.5 text-base text-white ring-1 ring-white/40 hover:bg-white/10"
+                href="/signup"
+                className="mt-7 inline-block rounded-lg bg-white px-6 py-3.5 text-base font-bold text-brand-800 transition-colors hover:bg-brand-100"
               >
-                {L.ctaSecondary}
+                {L.start}
               </Link>
+              <p className="mt-3 text-sm text-brand-200">{L.startNote}</p>
             </div>
-            <p className="mt-4 text-sm text-brand-200">{L.heroNote}</p>
+            <LinkDemo t={L.demo} />
           </div>
-          <div className="px-2 sm:px-6">
-            <HeroFlow />
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------- Who it's for ---------------- */}
-      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
-        <SectionHead tag={L.forTag} before={L.forBefore} accent={L.forAccent} after={L.forAfter} />
-        <ul className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {L.forItems.map((item) => (
-            <li key={item} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-5">
-              <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
-                <IconCheck size={14} strokeWidth={2.8} />
-              </span>
-              <span className="font-semibold leading-relaxed text-ink">{item}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-10 text-center">
-          <Link href="/signup" className="btn-gold">
-            {L.ctaPrimary}
-            <IconArrowRight size={18} />
-          </Link>
         </div>
       </section>
 
       {/* ---------------- One deal, told as a chat ---------------- */}
-      <section className="border-t border-slate-200/70">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <section>
+        <div
+          className={`${wrap} grid gap-10 py-20 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16`}
+        >
           <div className="self-start lg:sticky lg:top-28">
-            <h2 className="text-3xl leading-[1.3] font-extrabold tracking-tight sm:text-[2.6rem]">
-              <span className="block text-slate-400">{L.chat.titleTop}</span>
-              <span className="block text-ink">{L.chat.titleBottom}</span>
+            <h2 className={h2}>
+              <span className="block text-slate-500">{L.chat.titleTop}</span>
+              <span className="block">{L.chat.titleBottom}</span>
             </h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-600">{L.chat.text}</p>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-500">{L.chat.aside}</p>
@@ -167,145 +64,210 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ---------------- How it works: numbered timeline ---------------- */}
-      <section id="how" className="scroll-mt-20">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
-          <SectionHead tag={L.flowTag} before={L.flowBefore} accent={L.flowAccent} text={L.flowText} />
-          <ol className="relative mx-auto mt-14 max-w-3xl">
-            <span className="absolute top-2 bottom-2 left-5 w-0.5 bg-gradient-to-b from-brand-600 via-brand-300 to-amber-400" aria-hidden />
-            {L.steps.map((s, i) => (
-              <li key={s.title} className="relative pb-6 pl-16 last:pb-0">
-                <span className="absolute top-3 left-0 grid size-10 place-items-center rounded-full bg-brand-700 text-sm font-extrabold text-white ring-4 ring-paper">
-                  {num(i + 1)}
-                </span>
-                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgb(23_33_29/0.05)]">
-                  <span
-                    className={`text-xs font-bold ${
-                      i === L.steps.length - 1 ? "text-amber-700" : i === 2 ? "text-sky-700" : "text-brand-700"
-                    }`}
-                  >
-                    {s.tag}
-                  </span>
-                  <h3 className="mt-1 text-lg font-extrabold text-ink">{s.title}</h3>
-                  <p className="mt-1.5 leading-relaxed text-slate-600">{s.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* ---------------- Features ---------------- */}
-      <section id="features" className="scroll-mt-20 border-t border-slate-200/70 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
-          <SectionHead tag={L.featuresTag} before={L.featuresBefore} accent={L.featuresAccent} />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {L.features.map((f, i) => {
-              const Icon = featureIcons[i];
-              return (
-                <div
-                  key={f.title}
-                  className={`rounded-xl border border-t-4 border-slate-200 bg-white p-6 transition-shadow hover:shadow-[0_18px_36px_-22px_rgb(5_36_28/0.35)] ${featureTones[i]}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="grid size-10 place-items-center rounded-lg bg-paper-dark text-brand-800">
-                      <Icon size={20} />
-                    </span>
-                    <span className="rounded-full bg-brand-700 px-2.5 py-0.5 text-[11px] font-bold text-white">{num(i + 1)}</span>
-                  </div>
-                  <h3 className="mt-4 text-lg font-extrabold text-ink">{f.title}</h3>
-                  <p className="mt-2 leading-relaxed text-slate-600">{f.text}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------- Proof: dark band ---------------- */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-950 to-brand-800">
-        <div className="bg-grid pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-2">
-          <div>
-            <Tag>{L.proofTag}</Tag>
-            <h2 className="mt-4 text-3xl leading-[1.25] font-extrabold tracking-tight text-white sm:text-[2.6rem]">
-              {L.proofTitle}
-            </h2>
-            <p className="mt-4 text-lg leading-relaxed text-brand-100">{L.proofText}</p>
-          </div>
-          <div className="rounded-2xl bg-white p-2 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.7)] sm:p-3">
-            <div className="flex items-center gap-2 px-3 pt-2 pb-3">
-              <IconShield size={18} className="text-brand-700" />
-              <span className="text-sm font-bold text-ink">Audit trail</span>
-              <span className="ml-auto rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-200">
-                ✓ Signed
-              </span>
-            </div>
-            {L.proofItems.map((item, i) => (
-              <div key={item} className="flex items-center gap-3 rounded-lg px-3 py-3 odd:bg-paper">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
-                  <IconCheck size={13} strokeWidth={2.8} />
-                </span>
-                <span className="font-semibold text-ink">{item}</span>
-                {i === L.proofItems.length - 1 && (
-                  <code className="ml-auto hidden truncate font-mono text-xs text-slate-400 sm:block">9f2c…a41e</code>
-                )}
+      {/* ---------------- Who does what ---------------- */}
+      <section id="how" className="scroll-mt-16 bg-brand-50">
+        <div className={`${wrap} py-20 sm:py-24`}>
+          <h2 className={`${h2} max-w-3xl`}>{L.how.title}</h2>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-slate-600">{L.how.text}</p>
+          <div className="relative mt-12 md:grid md:grid-cols-[5.5rem_repeat(6,minmax(0,1fr))] md:gap-x-2 md:gap-y-4">
+            {(["you", "client", "auto"] as const).map((k) => (
+              <div
+                key={k}
+                style={{ gridRow: laneStyle[k].row }}
+                className="col-span-full col-start-1 hidden min-h-28 items-center border-b border-brand-200 pb-4 font-bold text-brand-900 md:flex"
+                aria-hidden
+              >
+                {lanes[k]}
               </div>
             ))}
+            <ol className="space-y-3 md:contents">
+              {L.how.steps.map((s, i) => {
+                const lane = laneStyle[s.lane as keyof typeof laneStyle];
+                return (
+                  <li
+                    key={s.text}
+                    style={{ "--cell": `${lane.row} / ${i + 2}` } as CSSProperties}
+                    className={`rounded-lg px-4 py-3.5 leading-snug font-semibold md:mb-4 md:flex md:items-center md:px-3.5 md:[grid-area:var(--cell)] ${lane.block}`}
+                  >
+                    <span className={`mb-0.5 block text-sm font-normal md:sr-only ${lane.who}`}>
+                      {lanes[s.lane as keyof typeof lanes]}
+                    </span>
+                    {s.text}
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* ---------------- FAQ ---------------- */}
-      <section id="faq" className="scroll-mt-20">
-        <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 sm:py-24">
-          <div className="text-center">
-            <Tag>{L.faqTag}</Tag>
-            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-ink sm:text-[2.6rem]">{L.faqTitle}</h2>
-          </div>
-          <div className="mt-10 space-y-3">
-            {L.faqs.map((f, i) => (
-              <details
-                key={f.q}
-                className="group rounded-xl border border-slate-200 bg-white px-5 open:border-brand-300 open:shadow-[0_12px_30px_-20px_rgb(5_36_28/0.4)] sm:px-6"
-                open={i === 0}
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-bold text-ink [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-paper-dark text-brand-800 transition group-open:rotate-45 group-open:bg-amber-400 group-open:text-brand-950">
-                    +
-                  </span>
-                </summary>
-                <p className="-mt-1 pb-5 leading-relaxed text-slate-600">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------- Final call to action ---------------- */}
-      <section className="px-4 sm:px-6">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-brand-800 to-brand-950 px-6 py-14 text-center sm:px-12 sm:py-16">
-          <div className="bg-grid pointer-events-none absolute inset-0" />
-          <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-amber-400/20 blur-3xl" />
-          <div className="relative">
-            <h2 className="mx-auto max-w-2xl text-3xl leading-[1.25] font-extrabold tracking-tight text-white sm:text-4xl">
-              {L.ctaTitle}
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-lg text-brand-100">{L.ctaText}</p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/signup" className="btn-gold">
-                {L.ctaPrimary}
-                <IconArrowRight size={18} />
-              </Link>
-              <Link href="/login" className="btn rounded-xl px-6 py-3.5 text-base text-white ring-1 ring-white/40 hover:bg-white/10">
-                {t.login}
-              </Link>
+      {/* ---------------- What is in it ---------------- */}
+      <section id="features" className="scroll-mt-16 bg-white">
+        <div className={`${wrap} py-20 sm:py-24`}>
+          <h2 className={`${h2} max-w-4xl`}>{L.tools.title}</h2>
+          <div className="mt-12 grid gap-x-8 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <div>
+              <DesignerPicture t={L.tools.designer} />
+              <h3 className="mt-6 text-xl font-bold text-ink">{L.tools.designer.title}</h3>
+              <p className="mt-2 max-w-xl leading-relaxed text-slate-600">{L.tools.designer.text}</p>
             </div>
-            <p className="mt-4 text-sm text-brand-200">{L.heroNote}</p>
+            <div>
+              <InkPicture t={L.tools.ink} />
+              <h3 className="mt-6 text-xl font-bold text-ink">{L.tools.ink.title}</h3>
+              <p className="mt-2 max-w-xl leading-relaxed text-slate-600">{L.tools.ink.text}</p>
+            </div>
+          </div>
+          <dl className="mt-16 grid gap-x-16 border-t border-slate-200 md:grid-cols-2">
+            {L.tools.more.map((m) => (
+              <div key={m.title} className="border-b border-slate-200 py-6">
+                <dt className="text-lg font-bold text-ink">{m.title}</dt>
+                <dd className="mt-1.5 leading-relaxed text-slate-600">{m.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* ---------------- Proof: the slip kept with each signature ---------------- */}
+      <section className="bg-brand-100">
+        <div className={`${wrap} grid items-center gap-12 py-20 sm:py-24 lg:grid-cols-2 lg:gap-20`}>
+          <ProofSlip t={L.proof} />
+          <div className="max-lg:order-first">
+            <h2 className={h2}>{L.proof.title}</h2>
+            <p className="mt-5 text-lg leading-relaxed text-slate-700">{L.proof.text}</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- Questions, all answered in the open ---------------- */}
+      <section id="faq" className="scroll-mt-16">
+        <div className={`${wrap} py-20 sm:py-24`}>
+          <h2 className={h2}>{L.faq.title}</h2>
+          <dl className="mt-10 gap-16 md:columns-2">
+            {L.faq.items.map((f) => (
+              <div key={f.q} className="mb-9 break-inside-avoid">
+                <dt className="text-lg leading-snug font-bold text-ink">{f.q}</dt>
+                <dd className="mt-2 leading-relaxed text-slate-600">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* ---------------- Last word: sign here ---------------- */}
+      <section className="-mb-16 bg-brand-800 text-white">
+        <div className={`${wrap} flex flex-col gap-12 py-16 sm:py-20 lg:flex-row lg:items-end lg:justify-between`}>
+          <h2 className="max-w-2xl text-4xl leading-[1.3] font-extrabold tracking-tight sm:text-5xl sm:leading-[1.3]">
+            {L.end.title}
+          </h2>
+          <div className="w-full lg:max-w-xs">
+            <Link
+              href="/signup"
+              className="block rounded-t-lg bg-white px-6 py-4 text-center text-lg font-bold text-brand-800 transition-colors hover:bg-brand-100"
+            >
+              {L.start}
+            </Link>
+            <p className="border-t-2 border-seal-500 pt-2 text-sm text-brand-200">{L.end.line}</p>
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+/** A page being arranged: one block is picked up, its place is marked. */
+function DesignerPicture({ t }: { t: { heading: string; moving: string; colours: string } }) {
+  const bar = (w: string) => <span className={`block h-2 rounded-full bg-slate-200 ${w}`} />;
+  return (
+    <div className="relative h-80 overflow-hidden rounded-xl bg-brand-700" aria-hidden>
+      <div className="absolute top-8 left-6 h-96 w-[64%] rounded-t-md bg-white p-5 sm:left-12 sm:p-7">
+        <p className="text-xl font-extrabold text-brand-800 sm:text-2xl">{t.heading}</p>
+        <div className="mt-4 space-y-2.5">
+          {bar("w-full")}
+          {bar("w-4/5")}
+        </div>
+        <div className="mt-5 h-16 rounded border-2 border-dashed border-brand-400 bg-brand-50" />
+        <div className="mt-5 space-y-2.5">
+          {bar("w-11/12")}
+          {bar("w-full")}
+          {bar("w-3/5")}
+        </div>
+      </div>
+      <div className="absolute top-[8.5rem] right-4 flex w-[56%] items-center gap-3 rounded-md bg-white px-4 py-4 shadow-[0_14px_28px_-10px_rgb(5_36_28/0.6)] ring-2 ring-brand-400 sm:right-16 sm:w-[48%]">
+        <svg viewBox="0 0 10 16" className="h-5 shrink-0 text-slate-400">
+          {[2, 8, 14].flatMap((y) => [2, 8].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
+        </svg>
+        <span className="font-bold text-ink">{t.moving}</span>
+      </div>
+      <div className="absolute right-4 bottom-6 flex items-center gap-2 rounded-md bg-brand-950 px-3.5 py-2.5 text-sm text-white sm:right-16">
+        {t.colours}
+        {["bg-brand-400", "bg-sky-500", "bg-seal-500", "bg-white"].map((c) => (
+          <span key={c} className={`size-4 rounded-full ${c}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The same signature twice: photographed on paper, then as clean ink. */
+function InkPicture({ t }: { t: { photo: string; clean: string } }) {
+  const ink = (
+    <path
+      d="M14 62c14-38 34-52 40-38s-18 44 4 36 26-46 44-34-10 36 14 28 28-28 54-16 22 6 46-8M30 78c50-8 112-10 160-6"
+      fill="none"
+      stroke="#0f205a"
+      strokeWidth="3.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+  return (
+    <div className="grid h-80 grid-rows-2 overflow-hidden rounded-xl text-sm" aria-hidden>
+      <div className="relative bg-[#b9ab97]">
+        <svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" className="size-full">
+          <path d="M40 22 372 4l14 170H54Z" fill="#8d806d" />
+          <path d="M32 14 364-4l14 170H46Z" fill="#f4efe4" />
+          <path d="M32 14 190 5 250 166H46Z" fill="#ded5c4" />
+          <g transform="translate(92 34) rotate(-3)">{ink}</g>
+        </svg>
+        <span className="absolute bottom-3 left-4 rounded bg-brand-950 px-2 py-0.5 text-white">{t.photo}</span>
+      </div>
+      <div className="relative bg-brand-50">
+        <svg viewBox="0 0 400 160" className="size-full">
+          <g transform="translate(92 34)">{ink}</g>
+        </svg>
+        <span className="absolute bottom-3 left-4 rounded bg-brand-700 px-2 py-0.5 text-white">{t.clean}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The record kept with a signature, drawn as a torn-off slip with a red stamp. */
+function ProofSlip({ t }: { t: { slip: string; rows: { k: string; v: string }[]; stamp: string; sample: string } }) {
+  const teeth: CSSProperties = {
+    maskImage:
+      "conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg), linear-gradient(#000 0 0)",
+    maskSize: "16px 8px, 100% calc(100% - 8px)",
+    maskPosition: "bottom, top",
+    maskRepeat: "repeat-x, no-repeat",
+  };
+  return (
+    <div className="relative mx-auto w-full max-w-md">
+      <div className="bg-white px-6 pt-7 pb-12 sm:px-8" style={{ ...teeth, transform: "none" }}>
+        <p className="text-xl font-extrabold text-ink">{t.slip}</p>
+        <dl className="mt-4 text-[15px]">
+          {t.rows.map((r) => (
+            <div key={r.k} className="flex justify-between gap-4 border-b border-dashed border-slate-300 py-2.5">
+              <dt className="shrink-0 text-slate-600">{r.k}</dt>
+              <dd className="min-w-0 text-right font-semibold break-words text-ink">{r.v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-4 text-sm text-slate-500">{t.sample}</p>
+      </div>
+      <span className="absolute right-6 bottom-6 rounded-md border-[3px] border-seal-600 px-3 py-1 text-lg font-extrabold text-seal-600 [transform:rotate(-8deg)]">
+        {t.stamp}
+      </span>
+    </div>
   );
 }

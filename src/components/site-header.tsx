@@ -12,13 +12,13 @@ export function SiteHeader({ t, signedIn }: { t: Dict; signedIn: boolean }) {
 
         {!signedIn && (
           <nav className="hidden items-center gap-1 text-[15px] font-semibold md:flex">
-            <Link href="/#how" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 hover:text-amber-300">
+            <Link href="/#how" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
               {t.nav.howItWorks}
             </Link>
-            <Link href="/#features" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 hover:text-amber-300">
+            <Link href="/#features" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
               {t.nav.features}
             </Link>
-            <Link href="/#faq" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 hover:text-amber-300">
+            <Link href="/#faq" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
               {t.nav.faq}
             </Link>
           </nav>
@@ -26,15 +26,15 @@ export function SiteHeader({ t, signedIn }: { t: Dict; signedIn: boolean }) {
 
         <div className="flex items-center gap-1 sm:gap-2">
           {signedIn ? (
-            <Link href="/dashboard" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 hover:text-amber-300 text-sm font-semibold">
+            <Link href="/dashboard" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 text-sm font-semibold">
               {t.nav.dashboard}
             </Link>
           ) : (
             <>
-              <Link href="/login" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 hover:text-amber-300 text-sm font-semibold">
+              <Link href="/login" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 text-sm font-semibold">
                 {t.login}
               </Link>
-              <Link href="/signup" className="btn rounded-full bg-amber-400 px-4 py-2 text-brand-950 hover:bg-amber-300">
+              <Link href="/signup" className="btn bg-white px-4 py-2 text-brand-800 hover:bg-brand-100">
                 {t.signup}
               </Link>
             </>
