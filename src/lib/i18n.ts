@@ -1,7 +1,5 @@
-import { cookies } from "next/headers";
 
 export type Lang = "bn" | "en";
-export const LANG_COOKIE = "lang";
 
 const bn = {
   appName: "চুক্তিপত্র",
@@ -14,7 +12,6 @@ const bn = {
   fullName: "আপনার পুরো নাম",
   newContract: "নতুন চুক্তি",
   back: "← ফিরে যান",
-  switchLang: "English",
   getStarted: "শুরু করুন",
 
   nav: {
@@ -1003,7 +1000,6 @@ const en: Dict = {
   fullName: "Your full name",
   newContract: "New contract",
   back: "← Back",
-  switchLang: "বাংলা",
   getStarted: "Get started",
 
   nav: {
@@ -1981,12 +1977,7 @@ const en: Dict = {
 
 const dicts: Record<Lang, Dict> = { bn, en };
 
-export async function getLang(fallback: Lang = "bn"): Promise<Lang> {
-  const value = (await cookies()).get(LANG_COOKIE)?.value;
-  return value === "en" || value === "bn" ? value : fallback;
-}
-
-export async function getDict(fallback: Lang = "bn") {
-  const lang = await getLang(fallback);
+/** The app is Bangla only. Pages a client opens (sign, proposal) ask for "en", since clients may be abroad. */
+export async function getDict(lang: Lang = "bn") {
   return { lang, t: dicts[lang] };
 }

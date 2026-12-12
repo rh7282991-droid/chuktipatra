@@ -56,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang} className={`${inter.variable} ${bengali.variable} ${serifBengali.variable} ${serifDoc.variable}`}>
       <body className="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased [font-feature-settings:'cv11','ss01']">
         <ChromeGate>
-          <SiteHeader t={t} lang={lang} signedIn={Boolean(user)} />
+          <SiteHeader t={t} signedIn={Boolean(user)} />
         </ChromeGate>
         <main className="flex-1">{children}</main>
         <ChromeGate>

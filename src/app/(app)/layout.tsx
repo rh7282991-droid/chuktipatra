@@ -3,7 +3,6 @@ import { signOut } from "@/app/actions/auth";
 import { SideNav, TabNav, type NavLabels } from "@/components/app-nav";
 import { initials } from "@/components/crm-ui";
 import { IconLogout } from "@/components/icons";
-import { LangToggle } from "@/components/lang-toggle";
 import { Logo } from "@/components/logo";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
@@ -13,7 +12,7 @@ type Me = { full_name: string | null; business_name: string | null; email: strin
 
 /** Signed-in workspace: a fixed sidebar (logo, navigation, account) and the page beside it. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { lang, t } = await getDict();
+  const { t } = await getDict();
   const supabase = await createClient();
   const [{ count }, { count: overdue }, { data: me }, { data: pic }] = await Promise.all([
     supabase.from("tasks").select("id", { count: "exact", head: true }).eq("done", false),
@@ -42,7 +41,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts = { openTasks: count ?? 0, overdue: overdue ?? 0 };
   const name = me?.full_name?.trim() || me?.email || "";
   const sub = me?.business_name?.trim() || me?.email || "";
-  const nextLang = lang === "bn" ? "en" : "bn";
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
@@ -70,11 +68,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
           <div className="mt-1 flex items-center">
-            <LangToggle
-              label={t.switchLang}
-              next={nextLang}
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-paper-dark hover:text-ink"
-            />
             <form action={signOut} className="ml-auto">
               <button className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-paper-dark hover:text-ink">
                 <IconLogout size={14} />
@@ -92,11 +85,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Logo name={t.appName} size={24} />
           </Link>
           <div className="flex items-center gap-1">
-            <LangToggle
-              label={t.switchLang}
-              next={nextLang}
-              className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-paper-dark"
-            />
             <form action={signOut}>
               <button
                 aria-label={t.logout}
