@@ -15,12 +15,6 @@ export function SiteHeader({ t, signedIn }: { t: Dict; signedIn: boolean }) {
             <Link href="/#how" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
               {t.nav.howItWorks}
             </Link>
-            <Link href="/#features" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
-              {t.nav.features}
-            </Link>
-            <Link href="/#faq" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10">
-              {t.nav.faq}
-            </Link>
           </nav>
         )}
 

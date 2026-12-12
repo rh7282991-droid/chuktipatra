@@ -20,8 +20,6 @@ export function SiteFooter({ t, signedIn }: { t: Dict; signedIn: boolean }) {
           ) : (
             <>
               <Link href="/#how" className="hover:text-brand-700">{t.nav.howItWorks}</Link>
-              <Link href="/#features" className="hover:text-brand-700">{t.nav.features}</Link>
-              <Link href="/#faq" className="hover:text-brand-700">{t.nav.faq}</Link>
               <Link href="/login" className="hover:text-brand-700">{t.login}</Link>
               <Link href="/signup" className="hover:text-brand-700">{t.signup}</Link>
             </>
