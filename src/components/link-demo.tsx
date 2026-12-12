@@ -85,7 +85,7 @@ export function LinkDemo({ t }: { t: Dict["landing"]["demo"] }) {
 
         {/* What the client does here */}
         <div className="flex flex-col justify-end gap-3 bg-brand-50 px-5 py-5 sm:px-6 sm:py-7">
-          <p className="leading-relaxed text-slate-700 sm:mb-auto">{doc.note}</p>
+          <p className="text-lg font-semibold text-ink sm:mb-auto">{doc.note}</p>
           {step === "proposal" && (
             <button type="button" className={action} onClick={() => setStep("contract")}>
               {t.agree}
