@@ -17,11 +17,19 @@ export function LogoMark({ size = 32 }: { size?: number }) {
   );
 }
 
-export function Logo({ name, size = 32 }: { name: string; size?: number }) {
+export function Logo({
+  name,
+  size = 32,
+  nameClassName = "text-ink",
+}: {
+  name: string;
+  size?: number;
+  nameClassName?: string;
+}) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <LogoMark size={size} />
-      <span className="font-display text-[1.15rem] font-semibold tracking-[-0.02em] text-ink">{name}</span>
+      <span className={`font-display text-[1.15rem] font-semibold tracking-[-0.02em] ${nameClassName}`}>{name}</span>
     </span>
   );
 }
