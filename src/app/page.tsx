@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { DealChat } from "@/components/deal-chat";
 import { HeroFlow } from "@/components/hero-flow";
 import {
   IconArrowRight,
@@ -151,30 +152,18 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ---------------- Problems → fixes ---------------- */}
-      <section className="bg-brand-50/60">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
-          <div className="mx-auto max-w-3xl text-center">
-            <Tag>{L.fixTag}</Tag>
-            <h2 className="mt-4 text-3xl leading-[1.25] font-extrabold tracking-tight text-ink sm:text-[2.6rem]">
-              {L.fixTop}
-              <span className="block text-brand-700">{L.fixAccent}</span>
+      {/* ---------------- One deal, told as a chat ---------------- */}
+      <section className="border-t border-slate-200/70">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="self-start lg:sticky lg:top-28">
+            <h2 className="text-3xl leading-[1.3] font-extrabold tracking-tight sm:text-[2.6rem]">
+              <span className="block text-slate-400">{L.chat.titleTop}</span>
+              <span className="block text-ink">{L.chat.titleBottom}</span>
             </h2>
+            <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-600">{L.chat.text}</p>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-500">{L.chat.aside}</p>
           </div>
-          <div className="mt-12 grid gap-5 md:grid-cols-2">
-            {L.fixes.map((f) => (
-              <div key={f.problem} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div className="border-b border-dashed border-slate-200 bg-seal-50/50 px-5 py-4">
-                  <p className="text-xs font-bold text-seal-700">✕ {L.fixProblem}</p>
-                  <p className="mt-1 font-semibold text-slate-700">{f.problem}</p>
-                </div>
-                <div className="px-5 py-4">
-                  <p className="text-xs font-bold text-brand-700">✓ {L.fixSolution}</p>
-                  <p className="mt-1 leading-relaxed font-semibold text-ink">{f.fix}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+          <DealChat t={L.chat} />
         </div>
       </section>
 
