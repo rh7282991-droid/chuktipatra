@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import waiting from "@/assets/waiting-for-payment.jpg";
-import { Solution } from "@/components/solution";
+import { Process } from "@/components/process";
+import { IconCheck } from "@/components/icons";
 import { getDict } from "@/lib/i18n";
 import { getUser } from "@/lib/supabase/server";
 
@@ -45,6 +46,7 @@ export default async function Home() {
             >
               {L.start}
             </Link>
+            <p className="mt-4 text-white/70">{L.from}</p>
           </div>
 
           {/* The chat every freelancer knows */}
@@ -66,8 +68,47 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* ---------------- The fix ---------------- */}
-      <Solution t={L.fix} />
+      {/* ---------------- The fix: one form, three steps ---------------- */}
+      <Process t={L.process} />
+
+      {/* ---------------- Plans ---------------- */}
+      <section id="pricing" className="scroll-mt-16 bg-brand-50">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+          <h2 className={`${serif} text-4xl text-ink sm:text-5xl`}>{L.plans.title}</h2>
+          <div className="mt-10 grid overflow-hidden rounded-3xl md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            {(["starter", "business"] as const).map((k) => {
+              const plan = L.plans[k];
+              const dark = k === "business";
+              return (
+                <div key={k} className={`flex flex-col p-7 sm:p-11 ${dark ? "bg-brand-800 text-white" : "bg-white text-ink"}`}>
+                  <h3 className="text-2xl font-bold">{plan.name}</h3>
+                  <p className={`mt-1 text-lg leading-relaxed ${dark ? "text-brand-100" : "text-slate-600"}`}>{plan.who}</p>
+                  <p className="mt-7 flex items-baseline gap-3">
+                    <span className={`${serif} text-6xl sm:text-7xl`}>{plan.price}</span>
+                    <span className={`text-lg ${dark ? "text-brand-100" : "text-slate-600"}`}>{L.plans.month}</span>
+                  </p>
+                  <ul className="mt-8 mb-10 space-y-3 text-lg">
+                    {plan.items.map((x) => (
+                      <li key={x} className="flex gap-3">
+                        <IconCheck size={20} strokeWidth={2.4} className={`mt-1 shrink-0 ${dark ? "text-brand-300" : "text-brand-600"}`} />
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href="/signup"
+                    className={`mt-auto block rounded-xl py-4 text-center text-lg font-bold transition-colors ${
+                      dark ? "bg-white text-brand-900 hover:bg-brand-100" : "bg-brand-700 text-white hover:bg-brand-800"
+                    }`}
+                  >
+                    {plan.cta}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* ---------------- Start ---------------- */}
       <section className="-mb-16 bg-brand-900 text-white">
