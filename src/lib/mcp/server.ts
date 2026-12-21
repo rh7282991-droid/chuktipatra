@@ -10,7 +10,7 @@ import { buildProposalTemplate, PROPOSAL_TEMPLATES } from "@/lib/doc/proposal-te
 import { validateDoc } from "@/lib/doc/schema";
 import { buildTemplate, TEMPLATES } from "@/lib/doc/templates";
 import { formatMoney } from "@/lib/format";
-import { addDays, cleanItems, invoiceRef, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
+import { addDays, balance, cleanCharges, cleanItems, invoiceRef, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
 import { insertInvoice } from "@/lib/invoices-store";
 import { designGuide } from "@/lib/mcp/design-guide";
 import { blockInput, buildDoc, docToInput, pageInput, type BlockInput, type PageInput } from "@/lib/mcp/doc-input";
@@ -505,7 +505,7 @@ export function createChuktipatraServer(ownerId: string) {
     async ({ status, limit }) => {
       let q = db
         .from("invoices")
-        .select("id, number, title, client_name, status, total, currency, due_date, created_at")
+        .select("id, number, title, client_name, status, total, paid_amount, currency, due_date, created_at")
         .eq("owner_id", ownerId)
         .order("created_at", { ascending: false })
         .limit(limit ?? 30);
@@ -520,6 +520,7 @@ export function createChuktipatraServer(ownerId: string) {
           client: i.client_name,
           status: i.status,
           total: formatMoney(Number(i.total), i.currency),
+          still_due: formatMoney(balance(i), i.currency),
           due_date: i.due_date,
           ...links("invoice", i.id),
         })),
@@ -546,7 +547,10 @@ export function createChuktipatraServer(ownerId: string) {
         status: i.status,
         items: i.items,
         currency: i.currency,
+        discount: Number(i.discount),
+        vat_percent: Number(i.vat_percent),
         total: Number(i.total),
+        still_due: balance(i),
         issue_date: i.issue_date,
         due_date: i.due_date,
         payment_info: i.payment_info,
@@ -573,6 +577,8 @@ export function createChuktipatraServer(ownerId: string) {
         contract_id: z.string().uuid().optional().describe("Link to a contract of this account (optional)"),
         items: z.array(itemInput).min(1).max(50),
         currency: z.enum(["BDT", "USD"]).optional().describe("Default BDT"),
+        discount: z.number().min(0).optional().describe("Amount taken off the lines' sum, before VAT. Default 0"),
+        vat_percent: z.number().min(0).max(100).optional().describe("VAT %, on the sum after the discount. Default 0"),
         issue_date: z.string().optional().describe("YYYY-MM-DD, default today"),
         due_date: z.string().optional().describe("YYYY-MM-DD, default 15 days after issue_date"),
         payment_info: z.string().max(2000).optional().describe("How to pay (bank, bKash, Payoneer…), only what the freelancer gave you"),
@@ -585,6 +591,8 @@ export function createChuktipatraServer(ownerId: string) {
     async (args) => {
       const items = cleanItems(args.items);
       if (!items.length) return fail("Give at least one line.");
+      const charges = cleanCharges(items, args.discount, args.vat_percent);
+      if (!charges) return fail("The discount must be less than the lines' sum, and VAT between 0 and 100.");
       const issueDate = args.issue_date ?? todayISO();
       const dueDate = args.due_date ?? addDays(issueDate, 15);
       if (!isIsoDate(issueDate) || !isIsoDate(dueDate) || dueDate < issueDate) return fail("Dates must be YYYY-MM-DD and due_date on/after issue_date.");
@@ -608,7 +616,7 @@ export function createChuktipatraServer(ownerId: string) {
       if ("error" in built) return fail(`Design not valid — ${built.error}`);
 
       const currency = args.currency ?? "BDT";
-      const total = itemsTotal(items);
+      const { total } = charges;
       const created = await insertInvoice(db, {
         doc: built.doc,
         owner_id: ownerId,
@@ -619,7 +627,7 @@ export function createChuktipatraServer(ownerId: string) {
         client_email: client.clientEmail,
         items,
         currency,
-        total,
+        ...charges,
         issue_date: issueDate,
         due_date: dueDate,
         payment_info: args.payment_info?.trim() ?? "",

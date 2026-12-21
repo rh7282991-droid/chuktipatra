@@ -14,11 +14,11 @@ import { emailConfigured } from "@/lib/email";
 import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
-import { invoiceRef, invoiceState, todayISO } from "@/lib/invoices";
+import { balance, invoiceRef, invoiceState, isPartlyPaid, todayISO } from "@/lib/invoices";
 import { nextReminderDate } from "@/lib/reminders";
 import { siteUrl } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
-import type { Invoice, InvoiceReminder } from "@/lib/types";
+import type { Invoice, InvoicePayment as Payment, InvoiceReminder } from "@/lib/types";
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,7 +30,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { data: invoice } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle<Invoice>();
   if (!invoice) notFound();
 
-  const [branding, contractRes, remindersRes] = await Promise.all([
+  const [branding, contractRes, remindersRes, paymentsRes] = await Promise.all([
     getBranding(supabase, invoice.owner_id),
     invoice.contract_id
       ? supabase.from("contracts").select("id, project_name").eq("id", invoice.contract_id).maybeSingle()
@@ -41,21 +41,31 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       .eq("invoice_id", invoice.id)
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase
+      .from("invoice_payments")
+      .select("id, amount, paid_on, method")
+      .eq("invoice_id", invoice.id)
+      .order("paid_on")
+      .order("created_at"),
   ]);
+  const payments = ((paymentsRes.data ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const left = balance(invoice);
   const reminders = (remindersRes.data ?? []) as Pick<InvoiceReminder, "id" | "kind" | "status" | "sent_to" | "created_at">[];
   const today = todayISO();
   const state = invoiceState(invoice, today);
   const ref = invoiceRef(invoice.number);
   const url = `${siteUrl()}/i/${invoice.share_token}`;
   const amount = formatMoney(invoice.total, invoice.currency);
+  const due = formatMoney(left, invoice.currency);
+  const partly = isPartlyPaid(invoice);
   const from = brandName(branding);
   const nextDate = state !== "paid" && invoice.auto_remind ? nextReminderDate(invoice, reminders, today) : null;
 
   // Messages are in English, like the invoice itself.
   const messages = {
     subject: `Invoice ${ref} from ${from}: ${invoice.title}`,
-    send: `Hi ${invoice.client_name},\n\nHere is invoice ${ref} for "${invoice.title}" — ${amount}, due ${formatDate(invoice.due_date)}.\n${url}\n\nThank you!\n${from}`,
-    remind: `Hi ${invoice.client_name},\n\nA friendly reminder that invoice ${ref} for "${invoice.title}" (${amount}) was due on ${formatDate(invoice.due_date)}. You can see it and the payment details here:\n${url}\n\nPlease let me know once it's paid. Thank you!\n${from}`,
+    send: `Hi ${invoice.client_name},\n\nHere is invoice ${ref} for "${invoice.title}" — ${partly ? `${due} left to pay` : amount}, due ${formatDate(invoice.due_date)}.\n${url}\n\nThank you!\n${from}`,
+    remind: `Hi ${invoice.client_name},\n\nA friendly reminder that invoice ${ref} for "${invoice.title}" (${partly ? `${due} left to pay` : amount}) was due on ${formatDate(invoice.due_date)}. You can see it and the payment details here:\n${url}\n\nPlease let me know once it's paid. Thank you!\n${from}`,
   };
 
   return (
@@ -78,6 +88,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             invoice.client_name
           )}{" "}
           · <span className="font-semibold text-ink">{amount}</span>
+          {partly && (
+            <>
+              {" "}
+              · {ti.detail.left} <span className="font-semibold text-seal-700">{due}</span>
+            </>
+          )}
         </p>
       </div>
 
@@ -85,6 +101,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
 
         <aside className="space-y-5">
+          {state !== "paid" && (
+            <Link href={`/invoices/${invoice.id}/edit`} className="btn-secondary w-full py-2.5 text-sm">
+              {ti.detail.editInvoice}
+            </Link>
+          )}
           {invoice.doc ? (
             <Link href={`/invoices/${invoice.id}/design`} className="btn-secondary w-full py-2.5 text-sm">
               ✎ {ti.detail.editDesign}
@@ -97,8 +118,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <InvoicePayment
             id={invoice.id}
             state={state}
+            total={Number(invoice.total)}
+            left={left}
+            currency={invoice.currency}
+            payments={payments}
             today={today}
-            paidLine={invoice.paid_at ? `${formatDate(invoice.paid_at)}${invoice.paid_method ? ` · ${invoice.paid_method}` : ""}` : ""}
             t={ti.detail}
           />
           {state !== "paid" && (

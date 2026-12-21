@@ -1,6 +1,6 @@
 import { BrandMark, brandName } from "@/components/agreement";
 import { formatDate, formatMoney } from "@/lib/format";
-import { invoiceRef, invoiceState } from "@/lib/invoices";
+import { balance, invoiceRef, invoiceState, invoiceTotals, isPartlyPaid, received } from "@/lib/invoices";
 import type { Branding, Invoice, InvoiceState } from "@/lib/types";
 
 const STAMP: Record<InvoiceState, { text: string; cls: string } | null> = {
@@ -14,6 +14,20 @@ const STAMP: Record<InvoiceState, { text: string; cls: string } | null> = {
 export function InvoiceView({ invoice, branding }: { invoice: Invoice; branding: Branding }) {
   const state = invoiceState(invoice);
   const stamp = STAMP[state];
+  const partly = isPartlyPaid(invoice);
+  const sums = invoiceTotals(invoice.items, Number(invoice.discount), Number(invoice.vat_percent));
+  const money = (n: number) => formatMoney(n, invoice.currency);
+  const extra: [string, string][] = [
+    ...(sums.discount > 0 || sums.vat > 0 ? ([["Subtotal", money(sums.subtotal)]] as [string, string][]) : []),
+    ...(sums.discount > 0 ? ([["Discount", `− ${money(sums.discount)}`]] as [string, string][]) : []),
+    ...(sums.vat > 0 ? ([[`VAT (${sums.vatPercent}%)`, money(sums.vat)]] as [string, string][]) : []),
+    ...(partly
+      ? ([
+          ["Total", money(Number(invoice.total))],
+          ["Paid so far", `− ${money(received(invoice))}`],
+        ] as [string, string][])
+      : []),
+  ];
   const contact = [branding.email, branding.phone, branding.website.replace(/^https?:\/\//, "")].filter(Boolean);
 
   return (
@@ -81,6 +95,16 @@ export function InvoiceView({ invoice, branding }: { invoice: Invoice; branding:
           ))}
         </tbody>
       </table>
+      {extra.length > 0 && (
+        <dl className="mt-4 ml-auto w-full max-w-72 space-y-1.5 px-5 text-sm">
+          {extra.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-6">
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="font-medium whitespace-nowrap tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
         {stamp ? (
           <span
@@ -93,8 +117,8 @@ export function InvoiceView({ invoice, branding }: { invoice: Invoice; branding:
           <span />
         )}
         <div className="flex min-w-64 items-baseline justify-between gap-6 rounded-xl bg-brand-50 px-5 py-4 ring-1 ring-brand-100 print:bg-transparent">
-          <span className="text-sm font-semibold tracking-wide text-brand-900 uppercase">{state === "paid" ? "Total paid" : "Total due"}</span>
-          <span className="font-display text-2xl font-bold text-brand-900 tabular-nums">{formatMoney(invoice.total, invoice.currency)}</span>
+          <span className="text-sm font-semibold tracking-wide text-brand-900 uppercase">{state === "paid" ? "Total paid" : partly ? "Balance due" : "Total due"}</span>
+          <span className="font-display text-2xl font-bold text-brand-900 tabular-nums">{money(state === "paid" ? Number(invoice.total) : balance(invoice))}</span>
         </div>
       </div>
 

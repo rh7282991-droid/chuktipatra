@@ -1,20 +1,58 @@
-import { todayISO } from "@/lib/invoices";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { deleteClientRecord } from "@/app/actions/crm";
 import { ActivityFeed, ActivityForm, type ActivityRow } from "@/components/activity";
 import { ClientForm } from "@/components/client-form";
 import { ContractTable, type ContractRow } from "@/components/contract-table";
-import { Avatar, ClientStatusBadge, StageBadge } from "@/components/crm-ui";
+import { Avatar, ClientStatusBadge, StageBadge, StatStrip } from "@/components/crm-ui";
 import { DealForm } from "@/components/deal-form";
 import { DeleteButton } from "@/components/delete-button";
 import { IconArrowLeft, IconGlobe, IconMail, IconPhone, IconPlus } from "@/components/icons";
 import { TaskForm, TaskItem, type TaskRow } from "@/components/tasks";
+import { InvoiceBadge } from "@/components/invoice/invoice-badge";
+import { ProposalBadge } from "@/components/proposal/proposal-badge";
 import { formatTotals, sumByCurrency } from "@/lib/crm";
+import { balance, invoiceRef, invoiceState, isPartlyPaid, received, todayISO } from "@/lib/invoices";
+import { proposalState } from "@/lib/proposals";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import type { Client, Deal } from "@/lib/types";
+import type { Client, Deal, Invoice, Proposal } from "@/lib/types";
+
+type InvoiceRow = Pick<Invoice, "id" | "number" | "title" | "total" | "paid_amount" | "currency" | "status" | "due_date">;
+type ProposalRow = Pick<Proposal, "id" | "title" | "total" | "currency" | "status" | "valid_until">;
+
+function DocList({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+  return (
+    <section>
+      <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      {children.length === 0 ? (
+        <div className="card p-6 text-center text-sm text-slate-500">{empty}</div>
+      ) : (
+        <ul className="card divide-y divide-line overflow-hidden p-0">{children}</ul>
+      )}
+    </section>
+  );
+}
+
+function DocRow({ href, title, sub, amount, note, badge }: { href: string; title: string; sub?: string; amount: string; note?: string; badge: ReactNode }) {
+  return (
+    <li>
+      <Link href={href} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5 text-sm transition hover:bg-paper/60">
+        <span className="min-w-0 flex-1 basis-40">
+          <span className="block truncate font-semibold text-ink">{title}</span>
+          {sub && <span className="block truncate text-xs text-slate-500">{sub}</span>}
+        </span>
+        <span className="text-right">
+          <span className="block font-semibold tabular-nums">{amount}</span>
+          {note && <span className="block text-xs font-medium text-amber-700 tabular-nums">{note}</span>}
+        </span>
+        {badge}
+      </Link>
+    </li>
+  );
+}
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,7 +62,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const { data: client } = await supabase.from("clients").select("*").eq("id", id).maybeSingle<Client>();
   if (!client) notFound();
 
-  const [contractsRes, dealsRes, activityRes, tasksRes] = await Promise.all([
+  const [contractsRes, dealsRes, activityRes, tasksRes, invoicesRes, proposalsRes] = await Promise.all([
     supabase
       .from("contracts")
       .select("id, project_name, client_name, client_id, total_amount, currency, status, created_at")
@@ -43,7 +81,19 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       .eq("client_id", id)
       .order("done")
       .order("due_date", { ascending: true, nullsFirst: false }),
+    supabase
+      .from("invoices")
+      .select("id, number, title, total, paid_amount, currency, status, due_date")
+      .eq("client_id", id)
+      .order("number", { ascending: false }),
+    supabase
+      .from("proposals")
+      .select("id, title, total, currency, status, valid_until")
+      .eq("client_id", id)
+      .order("created_at", { ascending: false }),
   ]);
+  const invoices = (invoicesRes.data ?? []) as InvoiceRow[];
+  const proposals = (proposalsRes.data ?? []) as ProposalRow[];
   const contracts = (contractsRes.data ?? []) as ContractRow[];
   const deals = (dealsRes.data ?? []) as Deal[];
   const activity = (activityRes.data ?? []) as ActivityRow[];
@@ -58,6 +108,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       contracts.filter((x) => x.status === "signed").map((x) => ({ value: x.total_amount, currency: x.currency })),
     ),
   );
+  const sumOf = (value: (i: InvoiceRow) => number) => formatTotals(sumByCurrency(invoices.map((i) => ({ value: value(i), currency: i.currency }))));
+  const late = invoices.some((i) => invoiceState(i, today) === "overdue");
   const site = client.website && (client.website.startsWith("http") ? client.website : `https://${client.website}`);
 
   return (
@@ -100,16 +152,25 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <div className="rounded-xl bg-paper px-4 py-2 text-right">
-            <p className="text-xs text-slate-500">{l.totalSigned}</p>
-            <p className="font-display text-lg font-bold">{signedValue}</p>
-          </div>
-          <Link href={`/contracts/new?client=${client.id}`} className="btn-primary">
+          <Link href={`/contracts/new?client=${client.id}`} className="btn-secondary">
             <IconPlus size={18} />
             {l.newContract}
           </Link>
+          <Link href={`/invoices/new?client=${client.id}`} className="btn-primary">
+            <IconPlus size={18} />
+            {t.invoices.newInvoice}
+          </Link>
         </div>
       </div>
+
+      <StatStrip
+        items={[
+          { label: l.totalSigned, value: signedValue },
+          { label: l.billed, value: sumOf((i) => Number(i.total)) },
+          { label: l.list.earned, value: sumOf(received) },
+          { label: l.list.due, value: sumOf(balance), tone: late ? "alert" : undefined },
+        ]}
+      />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-6">
@@ -120,6 +181,38 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <ActivityFeed items={activity} kinds={c.kinds} locale={locale} empty={c.activity.empty} />
             </div>
           </section>
+
+          <DocList title={l.invoices} empty={l.noInvoices}>
+            {invoices.map((i) => {
+              const s = invoiceState(i, today);
+              return (
+                <DocRow
+                  key={i.id}
+                  href={`/invoices/${i.id}`}
+                  title={invoiceRef(i.number)}
+                  sub={i.title}
+                  amount={formatMoney(i.total, i.currency)}
+                  note={isPartlyPaid(i) ? `${t.invoices.detail.left} ${formatMoney(balance(i), i.currency)}` : undefined}
+                  badge={<InvoiceBadge state={s} label={t.invoices.state[s]} />}
+                />
+              );
+            })}
+          </DocList>
+
+          <DocList title={l.proposals} empty={l.noProposals}>
+            {proposals.map((p) => {
+              const s = proposalState(p, today);
+              return (
+                <DocRow
+                  key={p.id}
+                  href={`/proposals/${p.id}`}
+                  title={p.title}
+                  amount={formatMoney(Number(p.total), p.currency)}
+                  badge={<ProposalBadge state={s} label={t.proposals.state[s]} />}
+                />
+              );
+            })}
+          </DocList>
 
           <section>
             <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{l.contracts}</h2>

@@ -5,13 +5,13 @@ import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { formatTotals } from "@/lib/crm";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
-import { daysBetween, invoiceRef, invoiceState, summarize, todayISO } from "@/lib/invoices";
+import { balance, daysBetween, invoiceRef, invoiceState, isPartlyPaid, summarize, todayISO, type PaymentRow } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Invoice, InvoiceState } from "@/lib/types";
 
 const FILTERS: InvoiceState[] = ["unpaid", "overdue", "paid"];
 
-type Row = Pick<Invoice, "id" | "number" | "title" | "client_name" | "client_id" | "total" | "currency" | "issue_date" | "due_date" | "status" | "paid_at">;
+type Row = Pick<Invoice, "id" | "number" | "title" | "client_name" | "client_id" | "total" | "paid_amount" | "currency" | "issue_date" | "due_date" | "status" | "paid_at">;
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const { lang, t } = await getDict();
@@ -19,15 +19,21 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const filter = FILTERS.includes(sp.state as InvoiceState) ? (sp.state as InvoiceState) : null;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("invoices")
-    .select("id, number, title, client_name, client_id, total, currency, issue_date, due_date, status, paid_at")
-    .order("number", { ascending: false });
+  const [{ data }, { data: paymentRows }] = await Promise.all([
+    supabase
+      .from("invoices")
+      .select("id, number, title, client_name, client_id, total, paid_amount, currency, issue_date, due_date, status, paid_at")
+      .order("number", { ascending: false }),
+    supabase
+      .from("invoice_payments")
+      .select("amount, paid_on, invoice:invoices(currency)")
+      .gte("paid_on", `${todayISO().slice(0, 7)}-01`),
+  ]);
   const all = (data ?? []) as Row[];
   const today = todayISO();
   const withState = all.map((r) => ({ ...r, state: invoiceState(r, today) }));
   const rows = filter ? withState.filter((r) => r.state === filter) : withState;
-  const sum = summarize(all, today);
+  const sum = summarize(all, (paymentRows ?? []) as unknown as PaymentRow[], today);
   const locale = lang === "bn" ? "bn-BD" : "en-GB";
   const date = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const count = (s: InvoiceState | null) => (s ? withState.filter((r) => r.state === s).length : all.length).toLocaleString(locale);
@@ -95,7 +101,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                       <p className="max-w-56 truncate text-xs text-slate-500">{r.title}</p>
                     </td>
                     <td className="px-5 py-3.5 font-medium">{r.client_name}</td>
-                    <td className="px-5 py-3.5 text-right font-semibold whitespace-nowrap tabular-nums">{formatMoney(r.total, r.currency)}</td>
+                    <td className="px-5 py-3.5 text-right font-semibold whitespace-nowrap tabular-nums">
+                      {formatMoney(r.total, r.currency)}
+                      {isPartlyPaid(r) && (
+                        <span className="block text-xs font-medium text-amber-700">
+                          {ti.detail.left} {formatMoney(balance(r), r.currency)}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       {r.state === "paid" && r.paid_at ? (
                         <span className="text-slate-500">

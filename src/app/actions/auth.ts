@@ -58,6 +58,40 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   return { message: t.auth.checkEmail };
 }
 
+/** Emails a link for setting a new password. Says the same thing whether or not the account exists. */
+export async function requestPasswordReset(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const { t } = await getDict();
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) return { error: t.errors.invalidForm };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/confirm` });
+  if (error) {
+    console.error(error);
+    return { error: error.status === 429 ? t.auth.resetTooMany : t.errors.generic };
+  }
+  return { message: t.auth.resetSent };
+}
+
+/** Saves the new password; the emailed link has already signed the user in. */
+export async function setNewPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const { t } = await getDict();
+  const password = String(formData.get("password") ?? "");
+  if (password.length < 6) return { error: t.auth.passwordHint };
+  if (password !== String(formData.get("password2") ?? "")) return { error: t.auth.passwordMismatch };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/forgot-password");
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error(error);
+    return { error: t.auth.passwordRejected };
+  }
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

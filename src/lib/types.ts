@@ -95,7 +95,12 @@ export interface Invoice {
   client_email: string;
   items: InvoiceItem[];
   currency: Currency;
+  /** Taken off the lines' sum, before VAT. */
+  discount: number;
+  vat_percent: number;
   total: number;
+  /** Sum of its payments, kept by the database. */
+  paid_amount: number;
   issue_date: string; // YYYY-MM-DD
   due_date: string; // YYYY-MM-DD
   status: InvoiceStatus;
@@ -114,6 +119,13 @@ export interface Invoice {
   doc?: Doc | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface InvoicePayment {
+  id: string;
+  amount: number;
+  paid_on: string; // YYYY-MM-DD
+  method: string;
 }
 
 export type ProposalStatus = "draft" | "sent" | "accepted" | "declined";

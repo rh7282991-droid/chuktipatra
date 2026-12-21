@@ -240,6 +240,7 @@ export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceDa
     { description: "[Item]", amount: 0 },
   ];
   const money = (n: number) => (data ? formatMoney(n, data.currency) : "—");
+  const c = data?.charges;
   const { padding: _p, borderWidth: _b, bg: _bg, radius: _r, ...rest } = s;
   const pad = s.padding ?? 10;
   return (
@@ -268,6 +269,15 @@ export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceDa
           ))}
         </tbody>
       </table>
+      {c && (c.discount > 0 || c.vat > 0) && (
+        <SumLines
+          lines={[
+            ["Subtotal", money(c.subtotal)],
+            ...(c.discount > 0 ? ([["Discount", `− ${money(c.discount)}`]] as [string, string][]) : []),
+            ...(c.vat > 0 ? ([[`VAT (${c.vatPercent}%)`, money(c.vat)]] as [string, string][]) : []),
+          ]}
+        />
+      )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
         <div
           style={{
@@ -283,12 +293,47 @@ export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceDa
           }}
         >
           <span style={{ fontSize: "0.8em", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: block.accent }}>
-            {fillFields(block.totalLabel, data)}
+            {c && c.paid > 0 && block.totalLabel === "Total due" ? "Total" : fillFields(block.totalLabel, data)}
           </span>
           <span style={{ fontSize: "1.45em", fontWeight: 700, color: block.accent, fontVariantNumeric: "tabular-nums" }}>
             {data ? money(data.total) : "—"}
           </span>
         </div>
+      </div>
+      {c && c.paid > 0 && (
+        <SumLines
+          lines={[
+            ["Paid so far", `− ${money(c.paid)}`],
+            ["Balance due", money(c.balance)],
+          ]}
+          strongLast
+        />
+      )}
+    </div>
+  );
+}
+
+/** Small label and amount rows, lined up with the total box. */
+function SumLines({ lines, strongLast = false }: { lines: [string, string][]; strongLast?: boolean }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+      <div style={{ minWidth: "45%", padding: "0 18px" }}>
+        {lines.map(([label, value], i) => (
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 24,
+              padding: "3px 0",
+              fontWeight: strongLast && i === lines.length - 1 ? 700 : 400,
+              fontVariantNumeric: "tabular-nums",
+            }}
+          >
+            <span>{label}</span>
+            <span style={{ whiteSpace: "nowrap" }}>{value}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

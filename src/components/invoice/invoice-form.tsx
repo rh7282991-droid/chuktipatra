@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createInvoice, type InvoiceFormState } from "@/app/actions/invoices";
+import { createInvoice, updateInvoice, type InvoiceFormState } from "@/app/actions/invoices";
 import {
   CurrencyToggle,
   DesignChoice,
@@ -10,15 +10,15 @@ import {
   Step,
   SummaryCard,
   linesItems,
-  linesTotal,
   newLine,
   type Line,
 } from "@/components/doc/form-kit";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { formatMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
-import { addDays } from "@/lib/invoices";
-import type { Currency } from "@/lib/types";
+import { addDays, invoiceTotals } from "@/lib/invoices";
+import { submitWithoutReset } from "@/lib/submit";
+import type { Currency, Invoice } from "@/lib/types";
 
 export interface PickContract {
   id: string;
@@ -53,6 +53,7 @@ export function InvoiceForm({
   initialContractId,
   initialClientId,
   defaults,
+  edit,
 }: {
   t: Dict["invoices"];
   tStart: Dict["builder"]["start"];
@@ -63,26 +64,35 @@ export function InvoiceForm({
   initialContractId?: string;
   initialClientId?: string;
   defaults: { issueDate: string; dueDate: string; paymentInfo: string };
+  /** Changing this invoice instead of making a new one. */
+  edit?: Pick<Invoice, "id" | "title" | "client_name" | "client_email" | "items" | "currency" | "discount" | "vat_percent" | "paid_amount" | "notes">;
 }) {
   const f = t.form;
   const locale = lang === "bn" ? "bn-BD" : "en-GB";
-  const [state, action, pending] = useActionState<InvoiceFormState, FormData>(createInvoice, {});
+  const [state, action, pending] = useActionState<InvoiceFormState, FormData>(edit ? updateInvoice.bind(null, edit.id) : createInvoice, {});
   const [template, setTemplate] = useState(myTemplates[0] ? `u:${myTemplates[0].id}` : "emerald");
   const start = contracts.find((c) => c.id === initialContractId);
 
   const [contractId, setContractId] = useState(start?.id ?? "");
-  const [clientId, setClientId] = useState(start?.client_id ?? initialClientId ?? (clients.length ? "" : "new"));
-  const [newClientName, setNewClientName] = useState("");
-  const [title, setTitle] = useState(start?.project_name ?? "");
-  const [currency, setCurrency] = useState<Currency>(start?.currency ?? "BDT");
-  const [lines, setLines] = useState<Line[]>(start ? linesFor(start) : [newLine()]);
+  const [clientId, setClientId] = useState(edit ? "new" : (start?.client_id ?? initialClientId ?? (clients.length ? "" : "new")));
+  const [newClientName, setNewClientName] = useState(edit?.client_name ?? "");
+  const [title, setTitle] = useState(edit?.title ?? start?.project_name ?? "");
+  const [currency, setCurrency] = useState<Currency>(edit?.currency ?? start?.currency ?? "BDT");
+  const [lines, setLines] = useState<Line[]>(() =>
+    edit ? edit.items.map((i) => newLine(i.description, String(i.amount))) : start ? linesFor(start) : [newLine()],
+  );
+  const [discount, setDiscount] = useState(edit && Number(edit.discount) > 0 ? String(Number(edit.discount)) : "");
+  const [vat, setVat] = useState(edit && Number(edit.vat_percent) > 0 ? String(Number(edit.vat_percent)) : "");
   const [issueDate, setIssueDate] = useState(defaults.issueDate);
-  const [dueMode, setDueMode] = useState<number | "other">(7);
+  const [dueMode, setDueMode] = useState<number | "other">(edit ? "other" : 7);
   const [otherDue, setOtherDue] = useState(defaults.dueDate);
 
   const contract = contracts.find((c) => c.id === contractId);
-  const total = linesTotal(lines);
   const items = linesItems(lines);
+  const sums = invoiceTotals(items, Number(discount) || 0, Number(vat) || 0);
+  const hasCharges = sums.discount > 0 || sums.vatPercent > 0;
+  const badDiscount = items.length > 0 && sums.discount >= sums.subtotal;
+  const paid = Number(edit?.paid_amount ?? 0);
   const dueDate = dueMode === "other" ? otherDue : addDays(issueDate || defaults.issueDate, dueMode);
   const fmtDate = (iso: string) =>
     iso ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T00:00:00`)) : "";
@@ -100,18 +110,20 @@ export function InvoiceForm({
   }
 
   return (
-    <form action={action} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+    <form onSubmit={submitWithoutReset(action)} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
       <input type="hidden" name="template" value={template} />
       <input type="hidden" name="contract_id" value={contractId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
       <input type="hidden" name="currency" value={currency} />
       <input type="hidden" name="due_date" value={dueDate} />
+      <input type="hidden" name="discount" value={discount} />
+      <input type="hidden" name="vat_percent" value={vat} />
 
       <div className="space-y-5">
         {/* 1. Who */}
-        <Step n={1} title={f.s1} hint={contracts.length > 0 ? f.s1Hint : undefined}>
+        <Step n={1} title={f.s1} hint={!edit && contracts.length > 0 ? f.s1Hint : undefined}>
           <div className="grid gap-4 sm:grid-cols-2">
-            {contracts.length > 0 && (
+            {!edit && contracts.length > 0 && (
               <div className="sm:col-span-2">
                 <label htmlFor="inv-contract" className="label">
                   {f.fromContractShort}
@@ -133,6 +145,7 @@ export function InvoiceForm({
               </div>
             )}
 
+            {!edit && (
             <div className={clientId === "new" ? "sm:col-span-2" : ""}>
               <label htmlFor="inv-client" className="label">
                 {t.client}
@@ -149,6 +162,7 @@ export function InvoiceForm({
                 <option value="new">+ {f.newClient}</option>
               </select>
             </div>
+            )}
             {clientId === "new" && (
               <>
                 <div>
@@ -174,7 +188,7 @@ export function InvoiceForm({
                     name="client_email"
                     type="email"
                     maxLength={320}
-                    defaultValue={contract && !contract.client_id ? contract.client_email : ""}
+                    defaultValue={edit ? edit.client_email : contract && !contract.client_id ? contract.client_email : ""}
                     className="input"
                   />
                 </div>
@@ -201,9 +215,49 @@ export function InvoiceForm({
         {/* 2. Lines */}
         <Step n={2} title={f.s2} hint={f.s2Hint}>
           <div className="mb-3 flex justify-end">
-            <CurrencyToggle value={currency} onChange={setCurrency} label={f.currency} />
+            {paid > 0 ? (
+              <span className="text-[13px] font-semibold text-slate-500">{currency}</span>
+            ) : (
+              <CurrencyToggle value={currency} onChange={setCurrency} label={f.currency} />
+            )}
           </div>
           <LineItems lines={lines} setLines={setLines} currency={currency} labels={f} placeholder={f.itemPh} />
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="inv-discount" className="label">
+                {f.discount} ({currency === "USD" ? "$" : "৳"})
+              </label>
+              <input
+                id="inv-discount"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                placeholder="0"
+                className="input tabular-nums"
+              />
+            </div>
+            <div>
+              <label htmlFor="inv-vat" className="label">
+                {f.vat} (%)
+              </label>
+              <input
+                id="inv-vat"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="100"
+                step="0.01"
+                value={vat}
+                onChange={(e) => setVat(e.target.value)}
+                placeholder="0"
+                className="input tabular-nums"
+              />
+            </div>
+          </div>
+          {badDiscount && <p className="mt-2 text-[13px] font-medium text-seal-700">{f.badCharges}</p>}
         </Step>
 
         {/* 3. When and how */}
@@ -261,14 +315,16 @@ export function InvoiceForm({
               placeholder={f.paymentInfoPh}
               className="input"
             />
-            {defaults.paymentInfo && <p className="hint">{f.paymentInfoHint}</p>}
+            {!edit && defaults.paymentInfo && <p className="hint">{f.paymentInfoHint}</p>}
           </div>
         </Step>
 
-        {/* 4. Design */}
-        <Step n={4} title={f.s4}>
-          <DesignChoice value={template} onChange={setTemplate} kind="invoice" lang={lang} t={tStart} mine={myTemplates} />
-        </Step>
+        {/* 4. Design (an existing invoice has its own page for this) */}
+        {!edit && (
+          <Step n={4} title={f.s4}>
+            <DesignChoice value={template} onChange={setTemplate} kind="invoice" lang={lang} t={tStart} mine={myTemplates} />
+          </Step>
+        )}
 
         <MoreOptions title={tStart.more} hint={tStart.moreHint}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -290,7 +346,7 @@ export function InvoiceForm({
               <label htmlFor="inv-notes" className="label">
                 {f.notes}
               </label>
-              <textarea id="inv-notes" name="notes" rows={2} maxLength={2000} placeholder={f.notesPh} className="input" />
+              <textarea id="inv-notes" name="notes" rows={2} maxLength={2000} defaultValue={edit?.notes} placeholder={f.notesPh} className="input" />
             </div>
           </div>
         </MoreOptions>
@@ -300,14 +356,22 @@ export function InvoiceForm({
         title={tStart.summary}
         rows={[
           { label: f.sumClient, value: clientLabel || tStart.sumEmpty },
-          { label: f.sumTotal, value: formatMoney(total, currency), strong: true },
+          ...(hasCharges
+            ? [
+                { label: f.subtotal, value: formatMoney(sums.subtotal, currency) },
+                ...(sums.discount > 0 ? [{ label: f.discount, value: `− ${formatMoney(sums.discount, currency)}` }] : []),
+                ...(sums.vatPercent > 0 ? [{ label: `${f.vat} (${sums.vatPercent}%)`, value: formatMoney(sums.vat, currency) }] : []),
+              ]
+            : []),
+          { label: f.sumTotal, value: formatMoney(sums.total, currency), strong: true },
+          ...(paid > 0 ? [{ label: t.paidOn, value: formatMoney(paid, currency) }] : []),
           { label: f.sumDue, value: fmtDate(dueDate) || tStart.sumEmpty },
         ]}
         nextTitle={tStart.next}
-        next={[f.next1, f.next2, f.next3]}
+        next={edit ? [f.editNext1, f.editNext2] : [f.next1, f.next2, f.next3]}
         error={state.error}
-        submit={f.create}
-        disabled={pending || items.length === 0}
+        submit={edit ? f.saveEdit : f.create}
+        disabled={pending || items.length === 0 || badDiscount}
         disabledHint={items.length === 0 ? f.needItems : undefined}
       />
     </form>

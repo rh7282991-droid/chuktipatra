@@ -36,7 +36,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     getBranding(supabase, contract.owner_id),
     supabase
       .from("invoices")
-      .select("id, number, title, total, currency, status, due_date")
+      .select("id, number, title, total, paid_amount, discount, vat_percent, currency, status, due_date")
       .eq("contract_id", id)
       .order("number"),
   ]);

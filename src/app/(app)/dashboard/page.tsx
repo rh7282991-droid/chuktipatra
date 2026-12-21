@@ -4,12 +4,12 @@ import { IncomeChart, StatusChart, type MonthPoint, type StatusRow } from "@/com
 import { IconCheck, IconClock, IconPlus, IconReceipt, IconTrend, IconUsers, IconWallet } from "@/components/icons";
 import { formatTotals, sumByCurrency } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
-import { invoiceState, summarize, todayISO } from "@/lib/invoices";
+import { balance, invoiceState, summarize, todayISO, type PaymentRow } from "@/lib/invoices";
 import { proposalState } from "@/lib/proposals";
 import { createClient } from "@/lib/supabase/server";
 import type { Currency, DealStage, Invoice, Proposal } from "@/lib/types";
 
-type InvoiceRow = Pick<Invoice, "id" | "number" | "client_name" | "total" | "currency" | "status" | "due_date" | "paid_at">;
+type InvoiceRow = Pick<Invoice, "id" | "number" | "client_name" | "total" | "paid_amount" | "currency" | "status" | "due_date">;
 type ContractRow = { id: string; project_name: string; client_name: string; total_amount: number; currency: Currency; status: string };
 type ProposalRow = Pick<Proposal, "id" | "title" | "client_name" | "total" | "currency" | "status" | "valid_until">;
 
@@ -19,7 +19,7 @@ const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g
 export default async function DashboardPage() {
   const { lang, t } = await getDict();
   const supabase = await createClient();
-  const [contractsRes, profileRes, clientsRes, dealsRes, tasksRes, invoicesRes, proposalsRes] = await Promise.all([
+  const [contractsRes, profileRes, clientsRes, dealsRes, tasksRes, invoicesRes, proposalsRes, paymentsRes] = await Promise.all([
     supabase
       .from("contracts")
       .select("id, project_name, client_name, total_amount, currency, status")
@@ -28,8 +28,9 @@ export default async function DashboardPage() {
     supabase.from("clients").select("id", { count: "exact", head: true }),
     supabase.from("deals").select("value, currency, stage"),
     supabase.from("tasks").select("id", { count: "exact", head: true }).eq("done", false),
-    supabase.from("invoices").select("id, number, client_name, total, currency, status, due_date, paid_at"),
+    supabase.from("invoices").select("id, number, client_name, total, paid_amount, currency, status, due_date"),
     supabase.from("proposals").select("id, title, client_name, total, currency, status, valid_until").order("sent_at", { ascending: false }),
+    supabase.from("invoice_payments").select("amount, paid_on, invoice:invoices(currency)"),
   ]);
 
   const c = t.crm;
@@ -44,9 +45,10 @@ export default async function DashboardPage() {
   const deals = (dealsRes.data ?? []) as { value: number; currency: Currency; stage: DealStage }[];
   const openTasks = tasksRes.count ?? 0;
   const invoices = (invoicesRes.data ?? []) as InvoiceRow[];
+  const payments = (paymentsRes.data ?? []) as unknown as PaymentRow[];
   const proposals = (proposalsRes.data ?? []) as ProposalRow[];
   const clientCount = clientsRes.count ?? 0;
-  const pay = summarize(invoices, today);
+  const pay = summarize(invoices, payments, today);
   const open = deals.filter((d) => d.stage !== "won" && d.stage !== "lost");
 
   // ---- Greeting, by the clock in Dhaka ----
@@ -120,8 +122,7 @@ export default async function DashboardPage() {
 
   // ---- Charts ----
   // Income per month, last 6 months, in the currency most of the money came in.
-  const paid = invoices.filter((i) => i.status === "paid" && i.paid_at);
-  const paidBy = sumByCurrency(paid.map((i) => ({ value: Number(i.total), currency: i.currency })));
+  const paidBy = sumByCurrency(payments.flatMap((p) => (p.invoice ? [{ value: Number(p.amount), currency: p.invoice.currency }] : [])));
   const currency: Currency = (paidBy.USD ?? 0) > (paidBy.BDT ?? 0) ? "USD" : "BDT";
   const [year, month] = today.split("-").map(Number);
   const months: MonthPoint[] = Array.from({ length: 6 }, (_, k) => {
@@ -130,7 +131,7 @@ export default async function DashboardPage() {
     return {
       label: d.toLocaleDateString(locale, { month: "short", timeZone: "UTC" }),
       full: d.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" }),
-      value: paid.filter((i) => i.currency === currency && i.paid_at!.slice(0, 7) === key).reduce((sum, i) => sum + Number(i.total), 0),
+      value: payments.filter((p) => p.invoice?.currency === currency && p.paid_on.slice(0, 7) === key).reduce((sum, p) => sum + Number(p.amount), 0),
     };
   });
 
@@ -146,7 +147,7 @@ export default async function DashboardPage() {
       key: state,
       label: ti.state[state],
       count: list.length,
-      amount: list.length ? formatTotals(sumByCurrency(list.map((i) => ({ value: Number(i.total), currency: i.currency })))) : undefined,
+      amount: list.length ? formatTotals(sumByCurrency(list.map((i) => ({ value: state === "paid" ? Number(i.total) : balance(i), currency: i.currency })))) : undefined,
       bar,
     };
   });

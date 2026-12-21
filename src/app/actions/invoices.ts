@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { findOrCreateClient, logActivity, str } from "@/lib/crm";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
-import { cleanItems, invoiceRef, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
+import { balance, cleanCharges, cleanItems, invoiceRef, isIsoDate, todayISO } from "@/lib/invoices";
 import { getBranding } from "@/lib/branding";
 import { deliverReminder } from "@/lib/reminders";
 import { insertInvoice } from "@/lib/invoices-store";
@@ -36,11 +36,11 @@ function refresh(id?: string, contractId?: string | null, clientId?: string | nu
   if (clientId) revalidatePath(`/clients/${clientId}`);
 }
 
-export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
-  const { t } = await getDict();
-  const f = t.invoices.form;
-  const { supabase, user } = await requireUser();
+type InvoiceDict = Awaited<ReturnType<typeof getDict>>["t"];
 
+/** The parts of the form that making and editing an invoice share. */
+function readInvoiceFields(formData: FormData, t: InvoiceDict) {
+  const f = t.invoices.form;
   let items: InvoiceItem[];
   try {
     items = cleanItems(JSON.parse(String(formData.get("items") ?? "[]")));
@@ -48,16 +48,41 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     items = [];
   }
   if (items.length === 0) return { error: f.needItem };
+  const charges = cleanCharges(items, formData.get("discount"), formData.get("vat_percent"));
+  if (!charges) return { error: f.badCharges };
 
   const title = str(formData, "title", 200);
-  let clientName = str(formData, "client_name", 200);
-  let clientEmail = str(formData, "client_email", 320);
+  const clientEmail = str(formData, "client_email", 320);
   const currency: Currency = formData.get("currency") === "USD" ? "USD" : "BDT";
   const issueDate = str(formData, "issue_date", 10) || todayISO();
   const dueDate = str(formData, "due_date", 10);
   if (!title || !isIsoDate(issueDate) || !isIsoDate(dueDate)) return { error: t.errors.invalidForm };
   if (dueDate < issueDate) return { error: f.badDates };
   if (clientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) return { error: t.errors.invalidForm };
+  return {
+    fields: {
+      title,
+      client_name: str(formData, "client_name", 200),
+      client_email: clientEmail,
+      items,
+      currency,
+      ...charges,
+      issue_date: issueDate,
+      due_date: dueDate,
+      payment_info: str(formData, "payment_info", 2000),
+      notes: str(formData, "notes", 2000),
+    },
+  };
+}
+
+export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const { t } = await getDict();
+  const { supabase, user } = await requireUser();
+  const read = readInvoiceFields(formData, t);
+  if (!read.fields) return { error: read.error };
+  const { fields } = read;
+  let clientName = fields.client_name;
+  let clientEmail = fields.client_email;
 
   // Contract and client must belong to this user (RLS hides anyone else's).
   let contractId: string | null = null;
@@ -114,16 +139,9 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     owner_id: user.id,
     client_id: clientId,
     contract_id: contractId,
-    title,
+    ...fields,
     client_name: clientName,
     client_email: clientEmail,
-    items,
-    currency,
-    total: itemsTotal(items),
-    issue_date: issueDate,
-    due_date: dueDate,
-    payment_info: str(formData, "payment_info", 2000),
-    notes: str(formData, "notes", 2000),
   };
 
   const created = await insertInvoice(supabase, row);
@@ -134,11 +152,55 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     user.id,
     clientId,
     "payment",
-    `${t.invoices.activityCreated}: ${invoiceRef(created.number)} · ${title} · ${formatMoney(row.total, currency)}`,
+    `${t.invoices.activityCreated}: ${invoiceRef(created.number)} · ${row.title} · ${formatMoney(row.total, row.currency)}`,
   );
   refresh(undefined, contractId, clientId);
   // Straight into the designer, where the user can make it their own.
   redirect(`/invoices/${created.id}/design`);
+}
+
+/** Fix the details of an invoice that isn't fully paid. The client's link stays the same. */
+export async function updateInvoice(id: string, _prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+  const { t } = await getDict();
+  const { supabase, user } = await requireUser();
+  const read = readInvoiceFields(formData, t);
+  if (!read.fields) return { error: read.error };
+  const { fields } = read;
+  if (!fields.client_name) return { error: t.errors.invalidForm };
+
+  const { data: old } = await supabase
+    .from("invoices")
+    .select("number, status, currency, total, paid_amount")
+    .eq("id", id)
+    .maybeSingle<Pick<Invoice, "number" | "status" | "currency" | "total" | "paid_amount">>();
+  if (!old || old.status === "paid") return { error: t.errors.generic };
+  const paid = Number(old.paid_amount);
+  if (paid > 0 && fields.currency !== old.currency) return { error: t.errors.invalidForm };
+  if (fields.total < paid) return { error: t.invoices.form.belowPaid };
+
+  const { data, error } = await supabase
+    .from("invoices")
+    .update(fields)
+    .eq("id", id)
+    .eq("status", "unpaid")
+    .select("client_id, contract_id")
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error(error);
+    // The database refuses a total below the payments (one may have just come in).
+    return { error: error?.code === "23514" ? t.invoices.form.belowPaid : t.errors.generic };
+  }
+  if (fields.total !== Number(old.total)) {
+    await logActivity(
+      supabase,
+      user.id,
+      data.client_id,
+      "payment",
+      `${t.invoices.activityEdited}: ${invoiceRef(old.number)} · ${formatMoney(Number(old.total), old.currency)} → ${formatMoney(fields.total, fields.currency)}`,
+    );
+  }
+  refresh(id, data.contract_id, data.client_id);
+  redirect(`/invoices/${id}`);
 }
 
 /** Autosave from the invoice designer. */
@@ -169,42 +231,48 @@ export async function startInvoiceDesign(id: string) {
   redirect(`/invoices/${id}/design`);
 }
 
-export async function markInvoicePaid(id: string, _prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
+/** Records money that came in, all of it or a part. The database marks the invoice paid once it adds up. */
+export async function addPayment(id: string, _prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
   const { t } = await getDict();
+  const td = t.invoices.detail;
   const { supabase, user } = await requireUser();
-  const paidAt = str(formData, "paid_at", 10) || todayISO();
-  if (!isIsoDate(paidAt)) return { error: t.errors.invalidForm };
+  const paidOn = str(formData, "paid_on", 10) || todayISO();
+  const amount = Math.round(Number(formData.get("amount")) * 100) / 100;
+  if (!isIsoDate(paidOn) || !Number.isFinite(amount) || amount <= 0) return { error: t.errors.invalidForm };
 
-  const { data, error } = await supabase
+  const { data: inv } = await supabase
     .from("invoices")
-    .update({ status: "paid", paid_at: paidAt, paid_method: str(formData, "paid_method", 100) })
+    .select("number, status, total, paid_amount, currency, client_id, contract_id")
     .eq("id", id)
-    .eq("status", "unpaid")
-    .select("number, title, total, currency, client_id, contract_id")
-    .maybeSingle();
-  if (error || !data) {
-    if (error) console.error(error);
-    return { error: t.errors.generic };
+    .maybeSingle<Pick<Invoice, "number" | "status" | "total" | "paid_amount" | "currency" | "client_id" | "contract_id">>();
+  if (!inv) return { error: t.errors.generic };
+  const left = Math.round((balance(inv) - amount) * 100) / 100;
+  if (left < 0) return { error: td.tooMuch };
+
+  const { error } = await supabase
+    .from("invoice_payments")
+    .insert({ invoice_id: id, owner_id: user.id, amount, paid_on: paidOn, method: str(formData, "method", 100) });
+  if (error) {
+    console.error(error);
+    return { error: error.code === "23514" ? td.tooMuch : t.errors.generic };
   }
   await logActivity(
     supabase,
     user.id,
-    data.client_id,
+    inv.client_id,
     "payment",
-    `${t.invoices.activityPaid}: ${invoiceRef(data.number)} · ${formatMoney(data.total, data.currency)}`,
+    `${t.invoices.activityPaid}: ${invoiceRef(inv.number)} · ${formatMoney(amount, inv.currency)}${left > 0 ? ` (${td.left}: ${formatMoney(left, inv.currency)})` : ""}`,
   );
-  refresh(id, data.contract_id, data.client_id);
+  refresh(id, inv.contract_id, inv.client_id);
   return {};
 }
 
-export async function markInvoiceUnpaid(id: string) {
+/** Takes back a payment that was recorded by mistake. */
+export async function removePayment(id: string, paymentId: string) {
   const { supabase } = await requireUser();
-  const { data } = await supabase
-    .from("invoices")
-    .update({ status: "unpaid", paid_at: null, paid_method: "" })
-    .eq("id", id)
-    .select("client_id, contract_id")
-    .maybeSingle();
+  const { error } = await supabase.from("invoice_payments").delete().eq("id", paymentId).eq("invoice_id", id);
+  if (error) console.error(error);
+  const { data } = await supabase.from("invoices").select("client_id, contract_id").eq("id", id).maybeSingle();
   refresh(id, data?.contract_id, data?.client_id);
 }
 

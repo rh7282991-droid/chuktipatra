@@ -4,7 +4,7 @@ import { IconArrowLeft } from "@/components/icons";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { InvoiceForm, type PickClientRow, type PickContract } from "@/components/invoice/invoice-form";
 import { getDict } from "@/lib/i18n";
-import { addDays, todayISO } from "@/lib/invoices";
+import { addDays, beforeCharges, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Currency } from "@/lib/types";
 
@@ -22,7 +22,7 @@ export default async function NewInvoicePage({
       .select("id, project_name, client_id, client_name, client_email, currency, total_amount")
       .eq("status", "signed")
       .order("signed_at", { ascending: false }),
-    supabase.from("invoices").select("contract_id, total").not("contract_id", "is", null),
+    supabase.from("invoices").select("contract_id, total, discount, vat_percent").not("contract_id", "is", null),
     supabase.from("clients").select("id, name, email").order("name"),
     supabase.from("invoices").select("payment_info").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase
@@ -34,8 +34,8 @@ export default async function NewInvoicePage({
   ]);
 
   const invoiced = new Map<string, number>();
-  for (const r of (invoicedRes.data ?? []) as { contract_id: string; total: number }[]) {
-    invoiced.set(r.contract_id, (invoiced.get(r.contract_id) ?? 0) + Number(r.total));
+  for (const r of (invoicedRes.data ?? []) as { contract_id: string; total: number; discount: number; vat_percent: number }[]) {
+    invoiced.set(r.contract_id, (invoiced.get(r.contract_id) ?? 0) + beforeCharges(r));
   }
   const contracts: PickContract[] = (contractsRes.data ?? []).map((c) => ({
     ...(c as Omit<PickContract, "invoiced" | "currency"> & { currency: Currency }),

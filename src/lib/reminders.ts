@@ -4,7 +4,7 @@ import { getBranding } from "@/lib/branding";
 import { logActivity } from "@/lib/crm";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { formatDate, formatMoney } from "@/lib/format";
-import { addDays, daysBetween, invoiceRef, todayISO } from "@/lib/invoices";
+import { addDays, balance, daysBetween, invoiceRef, isPartlyPaid, received, todayISO } from "@/lib/invoices";
 import { siteUrl } from "@/lib/signing";
 import type { Branding, Invoice, InvoiceReminder, ReminderKind } from "@/lib/types";
 
@@ -51,7 +51,11 @@ export function nextReminderDate(inv: Pick<Invoice, "due_date" | "issue_date">, 
 
 export function buildReminderEmail(inv: Invoice, branding: Branding, kind: ReminderKind, today = todayISO()) {
   const ref = invoiceRef(inv.number);
-  const amount = formatMoney(inv.total, inv.currency);
+  // After a part payment, ask only for what is left.
+  const amount = formatMoney(balance(inv), inv.currency);
+  const thanks = isPartlyPaid(inv)
+    ? ` We have received ${formatMoney(received(inv), inv.currency)} of ${formatMoney(Number(inv.total), inv.currency)} so far, thank you.`
+    : "";
   const due = formatDate(inv.due_date);
   const from = brandName(branding);
   const url = `${siteUrl()}/i/${inv.share_token}`;
@@ -63,12 +67,13 @@ export function buildReminderEmail(inv: Invoice, branding: Branding, kind: Remin
       : late >= 1
         ? `Invoice ${ref} is overdue: ${amount}`
         : `Invoice ${ref} from ${from}: ${amount}`;
-  const lead =
+  const lead = (
     kind === "before_due"
       ? `Just a friendly reminder that invoice ${ref} for "${inv.title}" (${amount}) is due on ${due}.`
       : late >= 1
         ? `Invoice ${ref} for "${inv.title}" (${amount}) was due on ${due}, ${late} day${late === 1 ? "" : "s"} ago. If you've already paid, thank you, and please ignore this email.`
-        : `Here is invoice ${ref} for "${inv.title}" (${amount}), due on ${due}.`;
+        : `Here is invoice ${ref} for "${inv.title}" (${amount}), due on ${due}.`
+  ) + thanks;
 
   const text = [
     `Hi ${inv.client_name},`,

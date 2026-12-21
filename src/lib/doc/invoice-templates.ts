@@ -77,7 +77,7 @@ function midnight(ctx: InvoiceTemplateContext): Doc {
     blocks: [
       ...coverBand(p, { overline: "Invoice  ·  {{invoice_no}}", title: "{{from_name}}", subtitle: "{{from_email}}  ·  {{from_website}}", titleSize: 30 }),
       ...logoBlock(ctx.logo, 14, "right"),
-      facts(p, [...META.slice(1), ["Amount due", "{{total}}"]]),
+      facts(p, [...META.slice(1), ["Amount due", "{{balance}}"]]),
       ...body(p, { total: "Amount due" }),
       ...footerBand(p, "Payment due {{due_date}}   ·   {{from_phone}}"),
     ],

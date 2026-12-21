@@ -139,6 +139,8 @@ export interface InvoiceData {
   items: { description: string; amount: number }[];
   currency: "BDT" | "USD";
   total: number;
+  /** Invoices: discount, VAT and part payments, shown around the total. */
+  charges?: { subtotal: number; discount: number; vatPercent: number; vat: number; paid: number; balance: number };
   fields: Record<string, string>;
 }
 

@@ -5,7 +5,7 @@
  */
 import type { InvoiceData } from "@/lib/doc/model";
 import { formatDate, formatMoney } from "@/lib/format";
-import { invoiceRef, invoiceState } from "@/lib/invoices";
+import { balance, invoiceRef, invoiceState, invoiceTotals, isPartlyPaid, received } from "@/lib/invoices";
 import type { Branding, Invoice } from "@/lib/types";
 
 export const INVOICE_FIELDS = [
@@ -16,6 +16,7 @@ export const INVOICE_FIELDS = [
   { key: "issue_date", bn: "ইনভয়েসের তারিখ", en: "Invoice date" },
   { key: "due_date", bn: "শেষ দিন", en: "Due date" },
   { key: "total", bn: "মোট টাকা", en: "Total" },
+  { key: "balance", bn: "এখনো বাকি টাকা", en: "Amount still due" },
   { key: "status", bn: "অবস্থা (Unpaid / Overdue / Paid)", en: "Status (Unpaid / Overdue / Paid)" },
   { key: "payment_info", bn: "কীভাবে টাকা পাঠাবে", en: "How to pay" },
   { key: "notes", bn: "নোট", en: "Note" },
@@ -31,10 +32,13 @@ const STATUS = { unpaid: "Unpaid", overdue: "Overdue", paid: "Paid" } as const;
 /** Values for one real invoice. */
 export function invoiceData(invoice: Invoice, branding: Branding): InvoiceData {
   const fromName = branding.business_name.trim() || branding.full_name.trim() || branding.email;
+  const state = invoiceState(invoice);
+  const sums = invoiceTotals(invoice.items, Number(invoice.discount), Number(invoice.vat_percent));
   return {
     items: invoice.items,
     currency: invoice.currency,
     total: Number(invoice.total),
+    charges: { ...sums, paid: isPartlyPaid(invoice) ? received(invoice) : 0, balance: balance(invoice) },
     fields: {
       invoice_no: invoiceRef(invoice.number),
       title: invoice.title,
@@ -43,7 +47,8 @@ export function invoiceData(invoice: Invoice, branding: Branding): InvoiceData {
       issue_date: formatDate(invoice.issue_date),
       due_date: formatDate(invoice.due_date),
       total: formatMoney(Number(invoice.total), invoice.currency),
-      status: STATUS[invoiceState(invoice)],
+      balance: formatMoney(balance(invoice), invoice.currency),
+      status: state === "unpaid" && isPartlyPaid(invoice) ? "Partly paid" : STATUS[state],
       payment_info: invoice.payment_info,
       notes: invoice.notes,
       from_name: fromName,
@@ -74,6 +79,7 @@ export function sampleInvoiceData(): InvoiceData {
       issue_date: "11 December 2026",
       due_date: "18 December 2026",
       total: formatMoney(45000, "BDT"),
+      balance: formatMoney(45000, "BDT"),
       status: "Unpaid",
       payment_info: "bKash (personal): 01XXXXXXXXX\nBank: City Bank, A/C 123456789",
       notes: "Thank you for your business!",

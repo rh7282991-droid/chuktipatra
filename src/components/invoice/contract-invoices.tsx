@@ -3,10 +3,10 @@ import { IconPlus, IconReceipt } from "@/components/icons";
 import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { formatMoney } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
-import { invoiceRef, invoiceState, todayISO } from "@/lib/invoices";
+import { beforeCharges, invoiceRef, invoiceState, received, todayISO } from "@/lib/invoices";
 import type { Currency, Invoice } from "@/lib/types";
 
-type Row = Pick<Invoice, "id" | "number" | "title" | "total" | "currency" | "status" | "due_date">;
+type Row = Pick<Invoice, "id" | "number" | "title" | "total" | "paid_amount" | "discount" | "vat_percent" | "currency" | "status" | "due_date">;
 
 /** Side card on a signed contract: its invoices, what's been paid and what's left. */
 export function ContractInvoices({
@@ -24,10 +24,10 @@ export function ContractInvoices({
 }) {
   const today = todayISO();
   const same = invoices.filter((i) => i.currency === currency);
-  const invoiced = same.reduce((s, i) => s + Number(i.total), 0);
-  const received = same.filter((i) => i.status === "paid").reduce((s, i) => s + Number(i.total), 0);
+  const invoiced = same.reduce((s, i) => s + beforeCharges(i), 0);
+  const got = same.reduce((s, i) => s + received(i), 0);
   const left = Math.max(0, total - invoiced);
-  const pct = total > 0 ? Math.min(100, (received / total) * 100) : 0;
+  const pct = total > 0 ? Math.min(100, (got / total) * 100) : 0;
 
   return (
     <div className="card space-y-4">
@@ -41,7 +41,7 @@ export function ContractInvoices({
           <div className="flex justify-between text-sm">
             <span className="text-slate-600">{t.contractCard.received}</span>
             <span className="font-semibold tabular-nums">
-              {formatMoney(received, currency)} / {formatMoney(total, currency)}
+              {formatMoney(got, currency)} / {formatMoney(total, currency)}
             </span>
           </div>
           <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">

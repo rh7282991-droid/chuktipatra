@@ -3,11 +3,11 @@ import { Avatar, ClientStatusBadge, EmptyState, FilterTabs, PageHeader, StatStri
 import { IconArrowRight, IconCheck, IconMail, IconPhone, IconPlus, IconSearch, IconUsers, IconWallet, IconTrend } from "@/components/icons";
 import { CLIENT_STATUSES, formatTotals, sumByCurrency } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
-import { invoiceState, todayISO } from "@/lib/invoices";
+import { balance, invoiceState, received, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Client, ClientStatus, Currency } from "@/lib/types";
 
-type Money = { client_id: string | null; total: number; currency: Currency; status: "unpaid" | "paid"; due_date: string; paid_at: string | null };
+type Money = { client_id: string | null; total: number; paid_amount: number; currency: Currency; status: "unpaid" | "paid"; due_date: string };
 const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
 export default async function ClientsPage({
@@ -25,7 +25,7 @@ export default async function ClientsPage({
     supabase.from("clients").select("*").order("created_at", { ascending: false }),
     supabase.from("contracts").select("client_id"),
     supabase.from("proposals").select("client_id"),
-    supabase.from("invoices").select("client_id, total, currency, status, due_date, paid_at"),
+    supabase.from("invoices").select("client_id, total, paid_amount, currency, status, due_date"),
     supabase.from("activities").select("client_id, created_at").order("created_at", { ascending: false }).limit(1000),
   ]);
   const all = (data ?? []) as Client[];
@@ -48,8 +48,8 @@ export default async function ClientsPage({
   const money = (id: string, paid: boolean) =>
     sumByCurrency(
       invoices
-        .filter((i) => i.client_id === id && (invoiceState(i, today) === "paid") === paid)
-        .map((i) => ({ value: Number(i.total), currency: i.currency })),
+        .filter((i) => i.client_id === id)
+        .map((i) => ({ value: paid ? received(i) : balance(i), currency: i.currency })),
     );
   const overdueIds = new Set(invoices.filter((i) => i.client_id && invoiceState(i, today) === "overdue").map((i) => i.client_id!));
   const lastActivity = new Map<string, string>();
@@ -60,8 +60,8 @@ export default async function ClientsPage({
 
   // ---- Summary ----
   const thisMonth = today.slice(0, 7);
-  const paidAll = sumByCurrency(invoices.filter((i) => invoiceState(i, today) === "paid").map((i) => ({ value: Number(i.total), currency: i.currency })));
-  const dueAll = sumByCurrency(invoices.filter((i) => invoiceState(i, today) !== "paid").map((i) => ({ value: Number(i.total), currency: i.currency })));
+  const paidAll = sumByCurrency(invoices.map((i) => ({ value: received(i), currency: i.currency })));
+  const dueAll = sumByCurrency(invoices.map((i) => ({ value: balance(i), currency: i.currency })));
   const stats = [
     {
       label: ll.total,
