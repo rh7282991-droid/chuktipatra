@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { markInvoicePaid, markInvoiceUnpaid, type InvoiceFormState } from "@/app/actions/invoices";
-import { IconCheckCircle, IconClock, IconMail, IconPrinter, IconWallet } from "@/components/icons";
+import { IconCheckCircle, IconMail, IconPrinter, IconWallet } from "@/components/icons";
 import type { Dict } from "@/lib/i18n";
 import type { InvoiceState } from "@/lib/types";
 
@@ -136,18 +136,5 @@ export function InvoicePayment({
         {t.markPaid}
       </button>
     </form>
-  );
-}
-
-export function ViewedNote({ viewed, label }: { viewed: boolean; label: string }) {
-  return (
-    <p
-      className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${
-        viewed ? "bg-sky-50 text-sky-800" : "bg-slate-100 text-slate-600"
-      }`}
-    >
-      <IconClock size={17} />
-      {label}
-    </p>
   );
 }

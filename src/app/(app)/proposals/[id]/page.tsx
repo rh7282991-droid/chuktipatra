@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { deleteProposal } from "@/app/actions/proposals";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
-import { IconArrowLeft, IconCheckCircle, IconClock, IconFile, IconReceipt, IconSend } from "@/components/icons";
+import { IconArrowLeft, IconCheckCircle, IconFile, IconReceipt, IconSend } from "@/components/icons";
 import { ProposalSendPanel, ProposalShare } from "@/components/proposal/proposal-actions";
 import { ProposalBadge } from "@/components/proposal/proposal-badge";
 import { DesignedProposal } from "@/components/proposal/designed-proposal";
+import { ViewedNote } from "@/components/viewed-note";
 import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
@@ -187,16 +188,10 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           {state === "sent" && (
             <>
               <ProposalShare url={url} email={proposal.client_email} subject={`Proposal from ${from}: ${proposal.title}`} message={message} t={td} />
-              <p
-                className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium ${
-                  proposal.viewed_at ? "bg-sky-50 text-sky-800" : "bg-slate-100 text-slate-600"
-                }`}
-              >
-                <IconClock size={17} />
-                {proposal.viewed_at ? td.viewed : td.notViewed}
-              </p>
             </>
           )}
+
+          {(state === "sent" || state === "expired") && <ViewedNote doc={proposal} t={t.views} />}
 
           {state === "expired" && <p className="card border-amber-200 bg-amber-50 text-sm text-amber-900">{td.expired}</p>}
 

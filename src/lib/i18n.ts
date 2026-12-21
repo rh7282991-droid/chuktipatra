@@ -113,8 +113,6 @@ const bn = {
       whatsapp: "WhatsApp-এ পাঠান",
       remindTitle: "রিমাইন্ডার পাঠান",
       remindHelp: "শেষ দিন পেরিয়ে গেছে। ভদ্রভাবে মনে করিয়ে দিন।",
-      viewed: "ক্লায়েন্ট ইনভয়েস খুলেছে",
-      notViewed: "ক্লায়েন্ট এখনো খোলেনি",
       markPaid: "টাকা পেয়েছি",
       paidDate: "কবে পেলেন",
       method: "কীভাবে পেলেন",
@@ -257,8 +255,6 @@ const bn = {
       whatsapp: "WhatsApp-এ পাঠান",
       email: "ইমেইলে পাঠান",
       preview: "ক্লায়েন্ট যা দেখবে",
-      viewed: "ক্লায়েন্ট প্রপোজাল খুলেছে",
-      notViewed: "ক্লায়েন্ট এখনো খোলেনি",
       acceptedBy: "Accept করেছেন",
       declined: "ক্লায়েন্ট প্রপোজালটা নেয়নি",
       reason: "কারণ",
@@ -717,6 +713,12 @@ const bn = {
     },
   },
 
+  views: {
+    opened: "ক্লায়েন্ট {n} বার খুলেছে",
+    last: "শেষবার",
+    first: "প্রথমবার",
+    none: "ক্লায়েন্ট এখনো খোলেনি",
+  },
   landing: {
     titleTop: "কাজ শেষ।",
     titleBottom: "টাকা কই?",
@@ -1072,8 +1074,6 @@ const en: Dict = {
       whatsapp: "Send on WhatsApp",
       remindTitle: "Send a reminder",
       remindHelp: "The due date has passed. Send a friendly reminder.",
-      viewed: "Client opened the invoice",
-      notViewed: "Client hasn't opened it yet",
       markPaid: "I've been paid",
       paidDate: "Paid on",
       method: "Paid by",
@@ -1216,8 +1216,6 @@ const en: Dict = {
       whatsapp: "Send on WhatsApp",
       email: "Send by email",
       preview: "What the client sees",
-      viewed: "The client opened the proposal",
-      notViewed: "The client hasn't opened it yet",
       acceptedBy: "Accepted by",
       declined: "The client declined the proposal",
       reason: "Reason",
@@ -1677,6 +1675,12 @@ const en: Dict = {
   },
 
   // The home page is Bangla only.
+  views: {
+    opened: "Client opened it {n} times",
+    last: "Last",
+    first: "First",
+    none: "The client hasn't opened it yet",
+  },
   landing: bn.landing,
 
   authSide: {

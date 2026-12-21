@@ -5,10 +5,11 @@ import { DesignedInvoice } from "@/components/invoice/designed-invoice";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
 import { IconArrowLeft, IconFile } from "@/components/icons";
-import { InvoicePayment, InvoiceShare, ViewedNote } from "@/components/invoice/invoice-actions";
+import { InvoicePayment, InvoiceShare } from "@/components/invoice/invoice-actions";
 import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { InvoiceReminders } from "@/components/invoice/invoice-reminders";
 import { InvoiceView } from "@/components/invoice/invoice-view";
+import { ViewedNote } from "@/components/viewed-note";
 import { emailConfigured } from "@/lib/email";
 import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -103,7 +104,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {state !== "paid" && (
             <>
               <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={ti.detail} />
-              <ViewedNote viewed={Boolean(invoice.viewed_at)} label={invoice.viewed_at ? ti.detail.viewed : ti.detail.notViewed} />
+              <ViewedNote doc={invoice} t={t.views} />
               <InvoiceReminders
                 id={invoice.id}
                 autoRemind={invoice.auto_remind}

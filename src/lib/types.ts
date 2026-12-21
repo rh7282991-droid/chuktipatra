@@ -104,7 +104,10 @@ export interface Invoice {
   payment_info: string;
   notes: string;
   share_token: string;
+  /** First open by the client. */
   viewed_at: string | null;
+  view_count?: number;
+  last_viewed_at?: string | null;
   /** Send the client automatic email reminders while unpaid. */
   auto_remind: boolean;
   /** Free-form design (null: the built-in simple layout). */
@@ -137,7 +140,10 @@ export interface Proposal {
   status: ProposalStatus;
   share_token: string | null;
   sent_at: string | null;
+  /** First open by the client. */
   viewed_at: string | null;
+  view_count?: number;
+  last_viewed_at?: string | null;
   responded_at: string | null;
   responder_name: string;
   decline_reason: string;

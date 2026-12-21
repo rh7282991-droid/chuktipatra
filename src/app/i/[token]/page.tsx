@@ -3,8 +3,8 @@ import { IconReceipt } from "@/components/icons";
 import { PrintButton } from "@/components/invoice/print-button";
 import { DesignedInvoice } from "@/components/invoice/designed-invoice";
 import { InvoiceView } from "@/components/invoice/invoice-view";
+import { TrackOpen } from "@/components/track-open";
 import { getBranding } from "@/lib/branding";
-import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Invoice } from "@/lib/types";
 
@@ -33,17 +33,10 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
     );
   }
 
-  // First open by someone other than the freelancer: tell the freelancer.
-  if (!invoice.viewed_at) {
-    const user = await getUser();
-    if (user?.id !== invoice.owner_id) {
-      await admin.from("invoices").update({ viewed_at: new Date().toISOString() }).eq("id", invoice.id).is("viewed_at", null);
-    }
-  }
-
   const branding = await getBranding(admin, invoice.owner_id);
   return (
     <div className={`mx-auto w-full ${invoice.doc ? "max-w-[52rem]" : "max-w-3xl"} space-y-4 px-4 py-8 sm:px-6 print:max-w-none print:p-0`}>
+      <TrackOpen kind="invoice" token={token} />
       <div className="no-print flex justify-end">
         <PrintButton label="Print / Save as PDF" />
       </div>

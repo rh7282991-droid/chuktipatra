@@ -3,12 +3,12 @@ import { BrandMark, brandName } from "@/components/agreement";
 import { IconCheckCircle, IconFile } from "@/components/icons";
 import { DesignedProposal } from "@/components/proposal/designed-proposal";
 import { ProposalRespond } from "@/components/proposal/proposal-respond";
+import { TrackOpen } from "@/components/track-open";
 import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { proposalState } from "@/lib/proposals";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getUser } from "@/lib/supabase/server";
 import type { Proposal } from "@/lib/types";
 
 // Keep the private link out of search engines.
@@ -39,14 +39,6 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
     );
   }
 
-  // First open by someone other than the freelancer: tell the freelancer.
-  if (!proposal.viewed_at) {
-    const user = await getUser();
-    if (user?.id !== proposal.owner_id) {
-      await admin.from("proposals").update({ viewed_at: new Date().toISOString() }).eq("id", proposal.id).is("viewed_at", null);
-    }
-  }
-
   const [branding, contractRes, invoiceRes] = await Promise.all([
     getBranding(admin, proposal.owner_id),
     proposal.contract_id
@@ -61,6 +53,7 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
 
   return (
     <div className="mx-auto w-full max-w-[52rem] space-y-6 px-4 py-8 sm:px-6">
+      <TrackOpen kind="proposal" token={token} />
       <div className="card flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <BrandMark branding={branding} size={48} />
