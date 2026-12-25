@@ -9,6 +9,7 @@ import {
   flatBlocks,
   FONT_IDS,
   hasLiveData,
+  ITEMS_LOOKS,
   newBlock,
   uid,
   type Block,
@@ -137,6 +138,7 @@ export const blockInput = z.discriminatedUnion("type", [
     amount_label: z.string().max(80).optional().describe('Default "Amount"'),
     total_label: z.string().max(80).optional().describe('Default "Total due" (invoice) / "Total investment" (proposal)'),
     accent: color.optional().describe("Colour of the header rule and the total box"),
+    look: z.enum(ITEMS_LOOKS).optional().describe("box = tinted total box (default), solid = filled header and total, line = numbered lines and one big total under a rule"),
   }),
 ]);
 export type BlockInput = z.infer<typeof blockInput>;
@@ -258,6 +260,7 @@ export async function buildDoc(
         amountLabel: b.amount_label ?? def.amountLabel,
         totalLabel: b.total_label ?? (kind === "proposal" ? "Total investment" : def.totalLabel),
         accent: b.accent ?? def.accent,
+        ...(b.look ? { look: b.look } : {}),
         style: (b.style ?? {}) as BlockStyle,
       });
     } else {
@@ -294,6 +297,7 @@ function blockToInput(b: Block): Record<string, unknown> {
         amount_label: b.amountLabel,
         total_label: b.totalLabel,
         accent: b.accent,
+        look: b.look,
       };
     case "row":
       return {

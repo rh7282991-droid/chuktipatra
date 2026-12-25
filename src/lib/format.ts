@@ -9,9 +9,9 @@ export function formatMoney(amount: number, currency: Currency): string {
 }
 
 /** "৳8,888" / "$7.39" for lists: paisa and cents only when there are any. */
-export function shortMoney(amount: number, currency: Currency): string {
+export function shortMoney(amount: number, currency: Currency, cents = false): string {
   const n = Number(amount);
-  const digits = Number.isInteger(n) ? 0 : 2;
+  const digits = Number.isInteger(n) && !cents ? 0 : 2;
   return `${currency === "USD" ? "$" : "৳"}${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 

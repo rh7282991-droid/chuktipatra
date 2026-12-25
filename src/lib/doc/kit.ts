@@ -3,10 +3,10 @@
  * templates and by the design guide Claude reads through MCP. Everything here
  * is ordinary blocks, so the result stays fully editable in the designer.
  */
-import { uid, type Block, type BlockStyle, type FontId } from "@/lib/doc/model";
+import { uid, type Block, type BlockStyle, type FontId, type ImageBlock, type ItemsBlock, type LeafBlock, type RowBlock, type VAlign } from "@/lib/doc/model";
 
-export const heading = (text: string, style: BlockStyle = {}): Block => ({ id: uid(), type: "heading", text, style: { bold: true, lineHeight: 1.2, ...style } });
-export const text = (t: string, style: BlockStyle = {}): Block => ({ id: uid(), type: "text", text: t, style: { lineHeight: 1.6, ...style } });
+export const heading = (text: string, style: BlockStyle = {}): LeafBlock => ({ id: uid(), type: "heading", text, style: { bold: true, lineHeight: 1.2, ...style } });
+export const text = (t: string, style: BlockStyle = {}): LeafBlock => ({ id: uid(), type: "text", text: t, style: { lineHeight: 1.6, ...style } });
 export const list = (items: string[], ordered = false, style: BlockStyle = {}): Block => ({
   id: uid(),
   type: "list",
@@ -28,24 +28,43 @@ export const divider = (color = "#e5e7eb", width = 100, thickness = 1, lineStyle
   style: { color, borderWidth: thickness },
 });
 export const spacer = (height = 16, style: BlockStyle = {}): Block => ({ id: uid(), type: "spacer", height, style });
-export const columns = (cells: [string, string][], accent: string, style: BlockStyle = {}): Block => ({
+export const columns = (cells: [string, string][], accent: string, style: BlockStyle = {}): LeafBlock => ({
   id: uid(),
   type: "columns",
   cells: cells.map(([label, t]) => ({ label, text: t })),
   accent,
   style: { padding: 16, radius: 12, lineHeight: 1.45, ...style },
 });
-export const items = (accent: string, labels: { desc?: string; amount?: string; total?: string } = {}, style: BlockStyle = {}): Block => ({
+export const items = (accent: string, labels: { desc?: string; amount?: string; total?: string } = {}, style: BlockStyle = {}, look?: ItemsBlock["look"]): Block => ({
   id: uid(),
   type: "items",
   descLabel: labels.desc ?? "Description",
   amountLabel: labels.amount ?? "Amount",
   totalLabel: labels.total ?? "Total due",
   accent,
+  ...(look ? { look } : {}),
   style,
 });
 export const logoBlock = (logo: string | null, width: number, align: "left" | "center" | "right" = "left", style: BlockStyle = {}): Block[] =>
   logo ? [{ id: uid(), type: "image", src: logo, width, style: { align, ...style } }] : [];
+
+/** A logo on a white chip, so it shows on a coloured band whatever its own colours are. */
+export const logoChip = (logo: string, width = 100, style: BlockStyle = {}): ImageBlock => ({
+  id: uid(),
+  type: "image",
+  src: logo,
+  width,
+  style: { bg: "#ffffff", padding: 6, radius: 12, ...style },
+});
+/** Columns side by side, each holding its own blocks. */
+export const row = (columns: RowBlock["columns"], opts: { gap?: number; valign?: VAlign } = {}, style: BlockStyle = {}): RowBlock => ({
+  id: uid(),
+  type: "row",
+  columns,
+  gap: opts.gap ?? 24,
+  valign: opts.valign ?? "top",
+  style,
+});
 
 export interface Palette {
   /** Cover / footer band */
@@ -76,6 +95,8 @@ export const PALETTES = {
   terracotta: { band: "#7c2d12", onBand: "#fff7ed", accent: "#ea8a5b", paper: "#fffaf5", ink: "#3b1d10", muted: "#8a6a5a", soft: "#fdeee4", line: "#f2dccd", display: "poppins", body: "poppins" },
   mono: { band: "#111111", onBand: "#ffffff", accent: "#111111", paper: "#ffffff", ink: "#111111", muted: "#6b7280", soft: "#f4f4f5", line: "#e4e4e7", display: "montserrat", body: "inter" },
   violet: { band: "#4c1d95", onBand: "#ffffff", accent: "#db2777", paper: "#ffffff", ink: "#1e1b4b", muted: "#6b6a8a", soft: "#f5f3ff", line: "#ede9fe", display: "poppins", body: "poppins" },
+  cobalt: { band: "#1d3df5", onBand: "#ffffff", accent: "#1d3df5", paper: "#ffffff", ink: "#0b1130", muted: "#5d6480", soft: "#f0f3ff", line: "#dde2f6", display: "montserrat", body: "inter" },
+  coral: { band: "#c93c17", onBand: "#ffffff", accent: "#c93c17", paper: "#ffffff", ink: "#23130d", muted: "#77625a", soft: "#fff1eb", line: "#f3ddd3", display: "poppins", body: "poppins" },
   bangla: { band: "#0b3d2e", onBand: "#ffffff", accent: "#c9a227", paper: "#ffffff", ink: "#1c2a24", muted: "#5f6f68", soft: "#f2f7f4", line: "#dfe9e4", display: "tiro-bangla", body: "hind-siliguri" },
 } satisfies Record<string, Palette>;
 export type PaletteId = keyof typeof PALETTES;

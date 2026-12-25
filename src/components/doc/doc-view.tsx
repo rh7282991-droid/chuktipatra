@@ -14,7 +14,7 @@ import {
   type RowBlock,
   type RowColumn,
 } from "@/lib/doc/model";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, shortMoney } from "@/lib/format";
 import type { Signature } from "@/lib/types";
 
 /** CSS for a block's text/box style. Unset values inherit from the page. */
@@ -84,7 +84,7 @@ export function bleedCss(block: Block, page: PageStyle, first: boolean, last = f
     paddingRight: inner,
     backgroundColor: bg,
     // Reaches 1px over each edge, to cover the hairline seam between stacked bands at fractional pixel positions, also on a shrunk page.
-    ...(bg ? { outline: `2px solid ${bg}`, outlineOffset: -1, position: "relative" as const } : {}),
+    ...(bg ? { outline: `2px solid ${bg}`, outlineOffset: -1, boxShadow: last ? undefined : `0 3px 0 ${bg}`, position: "relative" as const } : {}),
   };
 }
 
@@ -114,7 +114,7 @@ export function ColumnsView({
       {block.cells.map((c, i) => (
         <div key={i} style={card}>
           <div
-            style={{ color: block.accent, fontSize: "0.7em", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 4 }}
+            style={{ color: block.accent, marginBottom: 4, ...(data ? labelCss(c.label, "0.7em", "0.14em") : { fontSize: "0.7em", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase" }) }}
             className="break-words whitespace-pre-wrap"
           >
             {edit ? edit.label(i) : fillFields(c.label, data)}
@@ -233,44 +233,101 @@ export function BlockView({
   }
 }
 
+/** Small capitals for a label; Bangla has no capitals and breaks when spaced out, so it is set bigger instead. */
+const labelCss = (label: string, size: string, spacing: string): CSSProperties =>
+  /[\u0980-\u09ff]/.test(label) ? { fontSize: "0.95em", fontWeight: 700 } : { fontSize: size, fontWeight: 700, letterSpacing: spacing, textTransform: "uppercase" };
+
+/** Black or white, whichever reads better on the given colour. */
+function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#14161c" : "#ffffff";
+}
+
 /** The invoice's lines and total. Without data (a template thumbnail) it shows sample lines. */
 export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceData | null }) {
   const s = block.style;
+  const look = block.look ?? "box";
   const items = data?.items ?? [
     { description: "[Item]", amount: 0 },
   ];
-  const money = (n: number) => (data ? formatMoney(n, data.currency) : "—");
   const c = data?.charges;
+  // The newer looks write "৳45,000", with paisa on every line as soon as one line has them.
+  const cents = [...items.map((i) => i.amount), data?.total ?? 0, c?.discount ?? 0, c?.vat ?? 0, c?.balance ?? 0].some((n) => !Number.isInteger(n));
+  const money = (n: number) => (!data ? "—" : look === "box" ? formatMoney(n, data.currency) : shortMoney(n, data.currency, cents));
   const { padding: _p, borderWidth: _b, bg: _bg, radius: _r, ...rest } = s;
   const pad = s.padding ?? 10;
+  const solid = look === "solid";
+  const numbered = look === "line";
+  // Filled rows need room inside; the others line up with the page's text.
+  const side = solid ? 18 : 0;
+  const radius = s.radius ?? 10;
+  const head: CSSProperties = { ...labelCss(block.descLabel, "0.75em", "0.14em"), ...(solid ? {} : { opacity: 0.7 }) };
+  const totalLabel = c && c.paid > 0 && block.totalLabel === "Total due" ? "Total" : fillFields(block.totalLabel, data);
+  const total = data ? money(data.total) : "—";
+
   return (
     <div style={{ ...blockCss(rest) }}>
-      <table style={{ borderCollapse: "collapse", width: "100%" }}>
+      <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
         <thead>
-          <tr style={{ borderBottom: `2px solid ${block.accent}` }}>
-            <th style={{ padding: `${pad}px ${pad}px ${pad}px 0`, textAlign: "left", fontSize: "0.75em", letterSpacing: "0.14em", textTransform: "uppercase", opacity: 0.7 }}>
-              {block.descLabel}
-            </th>
-            <th style={{ padding: `${pad}px 0`, textAlign: "right", fontSize: "0.75em", letterSpacing: "0.14em", textTransform: "uppercase", opacity: 0.7 }}>
-              {block.amountLabel}
-            </th>
-          </tr>
+          {solid ? (
+            // One filled cell, so no seam can show between the two titles.
+            <tr>
+              <th colSpan={2} style={{ padding: 0 }}>
+                <div
+                  style={{
+                    ...head,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: pad,
+                    padding: `${pad}px ${side}px`,
+                    borderRadius: radius,
+                    backgroundColor: block.accent,
+                    color: inkOn(block.accent),
+                  }}
+                >
+                  <span>{block.descLabel}</span>
+                  <span>{block.amountLabel}</span>
+                </div>
+              </th>
+            </tr>
+          ) : (
+            <tr>
+              <th colSpan={numbered ? 2 : 1} style={{ ...head, padding: `${pad}px ${pad}px ${pad}px 0`, textAlign: "left", borderBottom: `2px solid ${block.accent}` }}>
+                {block.descLabel}
+              </th>
+              <th style={{ ...head, padding: `${pad}px 0`, textAlign: "right", borderBottom: `2px solid ${block.accent}` }}>{block.amountLabel}</th>
+            </tr>
+          )}
         </thead>
         <tbody>
-          {items.map((it, i) => (
-            <tr key={i} style={{ borderBottom: `1px solid ${s.borderColor ?? "#e5e7eb"}` }}>
-              <td style={{ padding: `${pad}px ${pad}px ${pad}px 0`, verticalAlign: "top" }} className="break-words whitespace-pre-wrap">
-                {it.description}
-              </td>
-              <td style={{ padding: `${pad}px 0`, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", verticalAlign: "top" }}>
-                {money(it.amount)}
-              </td>
-            </tr>
-          ))}
+          {items.map((it, i) => {
+            const rule = `1px solid ${s.borderColor ?? "#e5e7eb"}`;
+            return (
+              <tr key={i}>
+                {numbered && (
+                  <td style={{ borderBottom: rule, padding: `${pad}px 0`, width: "3em", verticalAlign: "top", color: block.accent, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                    {String(i + 1).padStart(2, "0")}
+                  </td>
+                )}
+                <td
+                  style={{ borderBottom: rule, padding: `${pad}px ${pad}px ${pad}px ${side}px`, verticalAlign: "top", ...(look === "box" ? {} : { fontWeight: 700 }) }}
+                  className="break-words whitespace-pre-wrap"
+                >
+                  {it.description}
+                </td>
+                <td
+                  style={{ borderBottom: rule, padding: `${pad}px ${side}px ${pad}px 0`, textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", verticalAlign: "top" }}
+                >
+                  {money(it.amount)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {c && (c.discount > 0 || c.vat > 0) && (
         <SumLines
+          side={numbered ? 0 : 18}
           lines={[
             ["Subtotal", money(c.subtotal)],
             ...(c.discount > 0 ? ([["Discount", `− ${money(c.discount)}`]] as [string, string][]) : []),
@@ -278,30 +335,35 @@ export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceDa
           ]}
         />
       )}
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-            gap: 24,
-            minWidth: "45%",
-            padding: "12px 18px",
-            borderRadius: s.radius ?? 10,
-            backgroundColor: s.bg && s.bg !== "transparent" ? s.bg : `${block.accent}14`,
-            border: `1px solid ${block.accent}33`,
-          }}
-        >
-          <span style={{ fontSize: "0.8em", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: block.accent }}>
-            {c && c.paid > 0 && block.totalLabel === "Total due" ? "Total" : fillFields(block.totalLabel, data)}
-          </span>
-          <span style={{ fontSize: "1.45em", fontWeight: 700, color: block.accent, fontVariantNumeric: "tabular-nums" }}>
-            {data ? money(data.total) : "—"}
-          </span>
+      {numbered ? (
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 24, marginTop: 18 }}>
+          <span style={{ fontSize: "1.15em", fontWeight: 700 }}>{totalLabel}</span>
+          <span style={{ fontSize: "2.3em", lineHeight: 1.15, fontWeight: 700, letterSpacing: "-0.01em", color: block.accent, fontVariantNumeric: "tabular-nums" }}>{total}</span>
         </div>
-      </div>
+      ) : (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 24,
+              minWidth: solid ? "50%" : "45%",
+              padding: solid ? "14px 18px" : "12px 18px",
+              borderRadius: radius,
+              color: solid ? inkOn(block.accent) : block.accent,
+              backgroundColor: solid ? block.accent : s.bg && s.bg !== "transparent" ? s.bg : `${block.accent}14`,
+              border: solid ? undefined : `1px solid ${block.accent}33`,
+            }}
+          >
+            <span style={labelCss(totalLabel, "0.8em", "0.08em")}>{totalLabel}</span>
+            <span style={{ fontSize: solid ? "1.7em" : "1.45em", lineHeight: 1.3, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{total}</span>
+          </div>
+        </div>
+      )}
       {c && c.paid > 0 && (
         <SumLines
+          side={numbered ? 0 : 18}
           lines={[
             ["Paid so far", `− ${money(c.paid)}`],
             ["Balance due", money(c.balance)],
@@ -314,10 +376,10 @@ export function ItemsView({ block, data }: { block: ItemsBlock; data?: InvoiceDa
 }
 
 /** Small label and amount rows, lined up with the total box. */
-function SumLines({ lines, strongLast = false }: { lines: [string, string][]; strongLast?: boolean }) {
+function SumLines({ lines, side, strongLast = false }: { lines: [string, string][]; side: number; strongLast?: boolean }) {
   return (
     <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
-      <div style={{ minWidth: "45%", padding: "0 18px" }}>
+      <div style={{ minWidth: "45%", padding: `0 ${side}px` }}>
         {lines.map(([label, value], i) => (
           <div
             key={label}
@@ -365,13 +427,15 @@ export function TableView({ block, data }: { block: Extract<Block, { type: "tabl
 export function ImageView({ block }: { block: Extract<Block, { type: "image" }> }) {
   const align = block.style.align ?? "left";
   const justify = align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start";
+  // A logo on a coloured band sits on a chip of its own (a bleed image's colour is the band itself).
+  const chip = block.style.bg && block.style.bg !== "transparent" && !block.style.bleed ? block.style.bg : undefined;
   return (
     <div style={{ display: "flex", justifyContent: justify }}>
       {block.src ? (
         <img
           src={block.src}
           alt=""
-          style={{ width: `${block.width}%`, borderRadius: block.style.radius ?? 0 }}
+          style={{ width: `${block.width}%`, borderRadius: block.style.radius ?? 0, ...(chip ? { backgroundColor: chip, padding: block.style.padding } : {}) }}
           className="h-auto"
         />
       ) : null}

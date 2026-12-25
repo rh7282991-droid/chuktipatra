@@ -138,7 +138,14 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
       const align = s.align === "center" ? "center" : s.align === "right" ? "flex-end" : "flex-start";
       return (
         <View style={[gap, { alignItems: align }]} wrap={false}>
-          <Image src={block.src} style={{ width: `${block.width}%`, borderRadius: pt(s.radius ?? 0) }} />
+          <Image
+            src={block.src}
+            style={{
+              width: `${block.width}%`,
+              borderRadius: pt(s.radius ?? 0),
+              ...(s.bg && s.bg !== "transparent" && !s.bleed ? { backgroundColor: s.bg, padding: pt(s.padding ?? 0) } : {}),
+            }}
+          />
         </View>
       );
     }

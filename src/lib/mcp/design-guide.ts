@@ -44,6 +44,7 @@ A4, 794 px wide. page = { bg, color, font, size, padding }. padding 52–64 give
 - spacer { height, style? } — breathing room. With style { bleed: true, bg } it becomes part of a colour band.
 - row { columns: [{ width, blocks: [...] }] (1–4), gap, valign, style } — an Elementor-style section: columns side by side, each with its own blocks (any block above, including logo and image; not row, signatures or items). width values are ratios (e.g. 70 + 30). valign top|center|bottom. The row's style (bg, padding, radius, border, bleed) boxes the whole row.
 - signatures (contracts only, exactly one, near the end) / items (proposals and invoices only, exactly one: the price lines and total, filled in from the data).
+  The items block has look: "box" (tinted total box), "solid" (filled header and total bar) or "line" (numbered lines, one big total under a rule).
 
 ## Block style (any block)
 font, size, bold, italic, underline, uppercase, align, color, bg, padding, radius, borderWidth, borderColor, lineHeight, letterSpacing,

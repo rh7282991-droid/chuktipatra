@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { DOC_FONTS, fontStack, ROW_LAYOUTS, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle, type RowBlock, type VAlign } from "@/lib/doc/model";
+import { DOC_FONTS, fontStack, ITEMS_LOOKS, ROW_LAYOUTS, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle, type RowBlock, type VAlign } from "@/lib/doc/model";
 import type { Dict } from "@/lib/i18n";
 import { resizeImage } from "@/lib/image-resize";
 
@@ -312,6 +312,13 @@ export function BlockInspector({
                 />
               ))}
             </div>
+          </Field>
+          <Field label={t.look}>
+            <Seg
+              value={block.look ?? "box"}
+              onChange={(look) => onBlock({ look } as Partial<Block>)}
+              options={ITEMS_LOOKS.map((v) => ({ v, label: t.looks[v] }))}
+            />
           </Field>
           <ColorField label={t.accent} value={block.accent} onChange={(accent) => onBlock({ accent: accent ?? "#006a4e" } as Partial<Block>)} />
         </>

@@ -1,20 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { deleteTemplate } from "@/app/actions/templates";
 import { bleedCss, BlockView, pageCss } from "@/components/doc/doc-view";
-import { IconTrash } from "@/components/icons";
+import { IconCheck, IconPlus, IconTrash } from "@/components/icons";
 import { sampleInvoiceData } from "@/lib/doc/invoice-fields";
 import { buildInvoiceTemplate, INVOICE_TEMPLATES } from "@/lib/doc/invoice-templates";
 import { sampleProposalData } from "@/lib/doc/proposal-fields";
 import { buildProposalTemplate, PROPOSAL_TEMPLATES } from "@/lib/doc/proposal-templates";
-import { PAGE_WIDTH, type Doc, type DocKind, type InvoiceData } from "@/lib/doc/model";
+import type { Doc, DocKind, InvoiceData } from "@/lib/doc/model";
 import { buildTemplate, sampleContext, TEMPLATES } from "@/lib/doc/templates";
 import type { Dict, Lang } from "@/lib/i18n";
-
-const THUMB_WIDTH = 240;
-const SCALE = THUMB_WIDTH / PAGE_WIDTH;
 
 /** A template the user saved from the designer. */
 export interface SavedTemplate {
@@ -33,27 +30,27 @@ interface Option {
   savedId?: string;
 }
 
-/** The top of a document, shrunk to a card. */
-function Thumb({ doc, data }: { doc: Doc | null; data?: InvoiceData | null }) {
+/** The user's own values where there are some, the made-up ones in the gaps. */
+function withLive(sample: InvoiceData | null, live?: InvoiceData | null): InvoiceData | null {
+  if (!sample || !live) return sample;
+  const own = Object.fromEntries(Object.entries(live.fields).filter(([, v]) => v.trim()));
+  if (live.total > 0) return { ...live, fields: { ...sample.fields, ...own } };
+  const { total, balance, amount_due, status } = sample.fields;
+  return { ...sample, fields: { ...sample.fields, ...own, total, balance, amount_due, status } };
+}
+
+/** A document's whole first page, as wide as the card. */
+function Thumb({ doc, data }: { doc: Doc; data?: InvoiceData | null }) {
+  const last = doc.blocks.length - 1;
   return (
-    <div className="pointer-events-none relative h-[300px] overflow-hidden bg-slate-100" aria-hidden="true">
-      <div className="absolute inset-0 flex justify-center pt-4">
-        <div style={{ width: THUMB_WIDTH, height: 284, overflow: "hidden" }} className="rounded-t-md shadow-sm">
-          {doc ? (
-            <div style={{ width: PAGE_WIDTH, transform: `scale(${SCALE})`, transformOrigin: "top left" }}>
-              <div style={{ ...pageCss(doc.page), minHeight: 1123 }} className="flex flex-col">
-                {doc.blocks.map((b, i) => (
-                  <div key={b.id} style={{ paddingBottom: 12, ...bleedCss(b, doc.page, i === 0) }}>
-                    <BlockView block={b} names={{ left: "Your Name", right: "Nova Studio" }} data={data} />
-                  </div>
-                ))}
-              </div>
+    <div className="pointer-events-none @container relative aspect-[794/1123] overflow-hidden bg-white" aria-hidden="true">
+      <div className="sheet-fit">
+        <div style={{ ...pageCss(doc.page), minHeight: 1123 }} className="flex flex-col">
+          {doc.blocks.map((b, i) => (
+            <div key={b.id} style={{ paddingBottom: 12, ...bleedCss(b, doc.page, i === 0, i === last) }}>
+              <BlockView block={b} names={{ left: "Your Name", right: "Nova Studio" }} data={data} />
             </div>
-          ) : (
-            <div className="grid h-full place-items-center bg-white">
-              <span className="grid size-14 place-items-center rounded-2xl border-2 border-dashed border-slate-300 text-3xl text-slate-300">+</span>
-            </div>
-          )}
+          ))}
         </div>
       </div>
     </div>
@@ -67,6 +64,8 @@ export function TemplatePicker({
   t,
   mine = [],
   kind = "contract",
+  logo = null,
+  live,
   fallback = "emerald",
 }: {
   value: string;
@@ -75,6 +74,9 @@ export function TemplatePicker({
   t: Dict["builder"]["start"];
   mine?: SavedTemplate[];
   kind?: DocKind;
+  /** The user's own logo and details on the ready designs, instead of the made-up ones. */
+  logo?: string | null;
+  live?: InvoiceData | null;
   /** Picked when the selected saved template is deleted. */
   fallback?: string;
 }) {
@@ -82,14 +84,16 @@ export function TemplatePicker({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [gone, setGone] = useState<string[]>([]);
 
-  const data = useMemo(() => (kind === "invoice" ? sampleInvoiceData() : kind === "proposal" ? sampleProposalData() : null), [kind]);
+  const sample = useMemo(() => (kind === "invoice" ? sampleInvoiceData() : kind === "proposal" ? sampleProposalData() : null), [kind]);
   const metas = kind === "invoice" ? INVOICE_TEMPLATES : kind === "proposal" ? PROPOSAL_TEMPLATES : TEMPLATES;
   const docs = useMemo(() => {
-    if (kind === "invoice") return Object.fromEntries(INVOICE_TEMPLATES.map((m) => [m.id, buildInvoiceTemplate(m.id, { logo: null })]));
+    if (kind === "invoice") return Object.fromEntries(INVOICE_TEMPLATES.map((m) => [m.id, buildInvoiceTemplate(m.id, { logo })]));
     if (kind === "proposal") return Object.fromEntries(PROPOSAL_TEMPLATES.map((m) => [m.id, buildProposalTemplate(m.id, { logo: null })]));
     const ctx = sampleContext(lang);
     return Object.fromEntries(TEMPLATES.map((m) => [m.id, buildTemplate(m.id, ctx)]));
-  }, [lang, kind]);
+  }, [lang, kind, logo]);
+  const shown = useDeferredValue(live);
+  const data = useMemo(() => withLive(sample, shown), [sample, shown]);
 
   const dateFmt = new Intl.DateTimeFormat(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
   const saved: Option[] = mine
@@ -102,8 +106,8 @@ export function TemplatePicker({
       savedId: m.id,
     }));
   const ready: Option[] = [
-    { id: "blank", name: t.blank, desc: t.blankDesc, doc: null },
     ...metas.map((m) => ({ id: m.id, name: m.name[lang], desc: m.desc[lang], doc: docs[m.id] })),
+    { id: "blank", name: t.blank, desc: t.blankDesc, doc: null },
   ];
 
   const remove = async (o: Option) => {
@@ -117,31 +121,44 @@ export function TemplatePicker({
     router.refresh();
   };
 
+  // The blank page takes the last free place in a row of three, or a row of its own.
+  const slot = ready.length % 3 === 0;
+
   const grid = (options: Option[]) => (
-    <div role="radiogroup" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div role="radiogroup" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
       {options.map((o) => {
         const on = value === o.id;
         return (
-          <div key={o.id} className="relative">
+          <div key={o.id} className={`relative ${o.doc ? "" : slot ? "max-sm:col-span-full" : "col-span-full"}`}>
             <button
               type="button"
               role="radio"
               aria-checked={on}
               onClick={() => onChange(o.id)}
-              className={`group w-full overflow-hidden rounded-2xl border bg-white text-left transition ${
-                on ? "border-brand-600 ring-2 ring-brand-600/30" : "border-slate-200 hover:border-brand-300 hover:shadow-md"
-              }`}
+              className={`group w-full overflow-hidden rounded-xl bg-white text-left shadow-paper transition-shadow ${
+                on ? "ring-[3px] ring-brand-600" : "ring-1 ring-slate-900/10 hover:shadow-md hover:ring-2 hover:ring-brand-400"
+              } ${o.doc ? "" : `flex items-center gap-4 border-2 border-dashed border-slate-300 px-4 shadow-none ring-0 ${slot ? "sm:h-full sm:flex-col sm:justify-center sm:gap-3 sm:text-center" : ""}`}`}
             >
-              <Thumb doc={o.doc} data={data} />
-              <div className="flex items-start justify-between gap-2 border-t border-slate-100 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-ink">{o.name}</p>
-                  <p className="text-xs text-slate-500">{o.desc}</p>
-                </div>
+              {o.doc ? (
+                <Thumb doc={o.doc} data={data} />
+              ) : (
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-800">
+                  <IconPlus size={17} strokeWidth={2.2} />
+                </span>
+              )}
+              <span
+                className={`flex min-w-0 items-start gap-2 ${o.doc ? "border-t border-line px-3 py-3 sm:px-4" : `py-3.5 ${slot ? "max-sm:flex-1 sm:flex-col sm:items-center sm:py-0" : "flex-1"}`}`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{o.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-pretty text-slate-600">{o.desc}</span>
+                </span>
                 {on && (
-                  <span className="shrink-0 rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-semibold text-white">{t.selected}</span>
+                  <span title={t.selected} className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
+                    <IconCheck size={14} strokeWidth={3} />
+                  </span>
                 )}
-              </div>
+              </span>
             </button>
             {o.savedId && (
               <button

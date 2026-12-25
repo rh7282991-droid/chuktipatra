@@ -4,7 +4,7 @@
  * (or saved template) works for every invoice.
  */
 import type { InvoiceData } from "@/lib/doc/model";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, shortMoney } from "@/lib/format";
 import { balance, invoiceRef, invoiceState, invoiceTotals, isPartlyPaid, received } from "@/lib/invoices";
 import type { Branding, Invoice } from "@/lib/types";
 
@@ -17,6 +17,7 @@ export const INVOICE_FIELDS = [
   { key: "due_date", bn: "শেষ দিন", en: "Due date" },
   { key: "total", bn: "মোট টাকা", en: "Total" },
   { key: "balance", bn: "এখনো বাকি টাকা", en: "Amount still due" },
+  { key: "amount_due", bn: "দিতে হবে (পেইড হলে মোট)", en: "Amount due (the total once paid)" },
   { key: "status", bn: "অবস্থা (Unpaid / Overdue / Paid)", en: "Status (Unpaid / Overdue / Paid)" },
   { key: "payment_info", bn: "কীভাবে টাকা পাঠাবে", en: "How to pay" },
   { key: "notes", bn: "নোট", en: "Note" },
@@ -49,6 +50,7 @@ export function invoiceData(invoice: Invoice, branding: Branding): InvoiceData {
       due_date: formatDate(invoice.due_date),
       total: formatMoney(Number(invoice.total), invoice.currency),
       balance: formatMoney(balance(invoice), invoice.currency),
+      amount_due: shortMoney(state === "paid" ? Number(invoice.total) : balance(invoice), invoice.currency),
       status: state === "unpaid" && isPartlyPaid(invoice) ? "Partly paid" : STATUS[state],
       payment_info: invoice.payment_info,
       notes: invoice.notes,
@@ -81,6 +83,7 @@ export function sampleInvoiceData(): InvoiceData {
       due_date: "18 December 2026",
       total: formatMoney(45000, "BDT"),
       balance: formatMoney(45000, "BDT"),
+      amount_due: shortMoney(45000, "BDT"),
       status: "Unpaid",
       payment_info: "bKash (personal): 01XXXXXXXXX\nBank: City Bank, A/C 123456789",
       notes: "Thank you for your business!",

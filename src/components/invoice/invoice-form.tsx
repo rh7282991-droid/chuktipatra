@@ -1,26 +1,10 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import { createInvoice, updateInvoice, type InvoiceFormState } from "@/app/actions/invoices";
-import {
-  CurrencyToggle,
-  DesignChoice,
-  FORM_GRID,
-  LineItems,
-  MoreOptions,
-  PaperPocket,
-  Step,
-  SumRow,
-  chip,
-  linesItems,
-  newLine,
-  type Line,
-} from "@/components/doc/form-kit";
-import type { SavedTemplate } from "@/components/doc/template-picker";
-import { InvoiceStamp } from "@/components/invoice/invoice-stamp";
+import { CurrencyToggle, FormEnd, LineItems, MoreOptions, Step, SumRow, chip, linesItems, newLine, type Line } from "@/components/doc/form-kit";
+import { TemplatePicker, type SavedTemplate } from "@/components/doc/template-picker";
 import { invoiceData } from "@/lib/doc/invoice-fields";
-import { buildInvoiceTemplate } from "@/lib/doc/invoice-templates";
-import { emptyDoc } from "@/lib/doc/model";
 import { formatMoney, shortMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import { addDays, invoiceTotals } from "@/lib/invoices";
@@ -126,37 +110,31 @@ export function InvoiceForm({
     iso ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T00:00:00`)) : "";
   const clientLabel = clientId === "new" ? newClientName.trim() : (clients.find((c) => c.id === clientId)?.name ?? contract?.client_name ?? "");
 
-  const doc = useMemo(
-    () => edit?.doc ?? myTemplates.find((m) => `u:${m.id}` === template)?.doc ?? buildInvoiceTemplate(template, { logo: branding.logo }) ?? emptyDoc("invoice"),
-    [edit, myTemplates, template, branding.logo],
-  );
-  const paper = {
-    doc,
-    names: { left: "", right: "" },
-    data: invoiceData(
-      {
-        number,
-        title,
-        client_name: clientLabel,
-        client_email: clientId === "new" ? clientEmail : (clients.find((c) => c.id === clientId)?.email ?? ""),
-        // Half-written lines show too, so the paper answers from the first letter.
-        items: lines.filter((l) => l.description || l.amount).map((l) => ({ description: l.description, amount: Number(l.amount) || 0 })),
-        currency,
-        discount: sums.discount,
-        vat_percent: sums.vatPercent,
-        total: sums.total,
-        paid_amount: paid,
-        issue_date: issueDate || defaults.issueDate,
-        due_date: dueDate || defaults.dueDate,
-        status: settled ? "paid" : "unpaid",
-        paid_at: settled ? gotOn || defaults.issueDate : null,
-        payment_info: paymentInfo,
-        notes,
-      } as Invoice,
-      branding,
-    ),
-    stamp: settled ? <InvoiceStamp state="paid" /> : undefined,
-  };
+  // The designs to choose from show this invoice, as far as it is filled in.
+  const live = edit
+    ? null
+    : invoiceData(
+        {
+          number,
+          title,
+          client_name: clientLabel,
+          client_email: clientId === "new" ? clientEmail : (clients.find((c) => c.id === clientId)?.email ?? ""),
+          // Half-written lines show too, so the paper answers from the first letter.
+          items: lines.filter((l) => l.description || l.amount).map((l) => ({ description: l.description, amount: Number(l.amount) || 0 })),
+          currency,
+          discount: sums.discount,
+          vat_percent: sums.vatPercent,
+          total: sums.total,
+          paid_amount: paid,
+          issue_date: issueDate || defaults.issueDate,
+          due_date: dueDate || defaults.dueDate,
+          status: settled ? "paid" : "unpaid",
+          paid_at: settled ? gotOn || defaults.issueDate : null,
+          payment_info: paymentInfo,
+          notes,
+        } as Invoice,
+        branding,
+      );
 
   function pickContract(id: string) {
     setContractId(id);
@@ -173,7 +151,7 @@ export function InvoiceForm({
   }
 
   return (
-    <form onSubmit={submitWithoutReset(action)} className={FORM_GRID}>
+    <form onSubmit={submitWithoutReset(action)} className="space-y-5">
       <input type="hidden" name="template" value={template} />
       <input type="hidden" name="contract_id" value={contractId} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
@@ -430,7 +408,16 @@ export function InvoiceForm({
         {/* 5. Design (an existing invoice has its own page for this) */}
         {!edit && (
           <Step n={all ? 4 : 5} title={f.s4} done>
-            <DesignChoice value={template} onChange={setTemplate} kind="invoice" lang={lang} t={tStart} mine={myTemplates} paper={paper} />
+            <TemplatePicker
+              value={template}
+              onChange={setTemplate}
+              lang={lang}
+              t={{ ...tStart, templateHint: tStart.designLater }}
+              mine={myTemplates}
+              kind="invoice"
+              logo={branding.logo}
+              live={live}
+            />
           </Step>
         )}
 
@@ -461,21 +448,17 @@ export function InvoiceForm({
         </MoreOptions>
       </div>
 
-      <PaperPocket
-        paper={paper}
-        totalLabel={f.sumTotal}
-        total={shortMoney(sums.total, currency)}
+      <FormEnd
         rows={[
-          { label: f.sumClient, value: clientLabel || tStart.sumEmpty },
+          { label: f.sumTotal, value: shortMoney(sums.total, currency) },
           ...(paid > 0 && !tooMuch ? [{ label: t.paidOn, value: shortMoney(paid, currency) }] : []),
           ...(left > 0 && paid > 0 ? [{ label: t.detail.left, value: shortMoney(left, currency) }] : []),
-          ...(settled ? [] : [{ label: f.sumDue, value: fmtDate(dueDate) || tStart.sumEmpty }]),
         ]}
         note={edit ? f.editNext1 : settled ? f.nextPaid : f.next1}
         error={state.error}
         submit={edit ? f.saveEdit : f.create}
         disabled={pending || items.length === 0 || badDiscount || tooMuch}
-        disabledHint={items.length === 0 ? f.needItems : undefined}
+        disabledHint={items.length === 0 ? f.needItems : badDiscount ? f.badCharges : tooMuch ? f.gotTooMuch : undefined}
       />
     </form>
   );

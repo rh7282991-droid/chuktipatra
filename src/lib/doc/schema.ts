@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FONT_IDS, type Doc, type DocKind } from "@/lib/doc/model";
+import { FONT_IDS, ITEMS_LOOKS, type Doc, type DocKind } from "@/lib/doc/model";
 
 const color = z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/);
 const text = (max: number) => z.string().max(max);
@@ -82,6 +82,7 @@ const block = z.discriminatedUnion("type", [
       amountLabel: text(80),
       totalLabel: text(80),
       accent: color,
+      look: z.enum(ITEMS_LOOKS).optional(),
     })
     .strict(),
 ]);

@@ -87,6 +87,9 @@ export type ColumnsBlock = Base & {
   /** Colour of the small labels. */
   accent: string;
 };
+/** box: a tinted total box. solid: filled header and total. line: numbered lines, a big total under a rule. */
+export const ITEMS_LOOKS = ["box", "solid", "line"] as const;
+export type ItemsLook = (typeof ITEMS_LOOKS)[number];
 /** Invoices only: the invoice's lines and total, filled in from the invoice's data. */
 export type ItemsBlock = Base & {
   type: "items";
@@ -95,6 +98,8 @@ export type ItemsBlock = Base & {
   totalLabel: string;
   /** Colour of the header rule and the total box. */
   accent: string;
+  /** How the lines and the total are drawn; "box" when not set. */
+  look?: ItemsLook;
 };
 
 /** Blocks that can go inside a row's columns. */
@@ -162,6 +167,9 @@ export interface InvoiceData {
 const PAID_WORDS: [string, string][] = [
   ["How to pay\n{{payment_info}}", "Payment received\nPaid in full on {{paid_on}}"],
   ["কীভাবে টাকা পাঠাবেন\n{{payment_info}}", "পেমেন্ট পেয়েছি\nপুরো টাকা পরিশোধ হয়েছে: {{paid_on}}"],
+  ["How to pay", "Payment received"],
+  ["{{payment_info}}", "Paid in full on {{paid_on}}"],
+  ["দিতে হবে", "পরিশোধ হয়েছে"],
   ["Total due", "Total paid"],
   ["Amount due", "Total paid"],
   ["মোট দেয়", "মোট পরিশোধ"],

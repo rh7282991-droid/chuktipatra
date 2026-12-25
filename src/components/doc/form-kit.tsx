@@ -252,7 +252,21 @@ export function LineItems({
 const NO_SPIN = "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 /** A small figure to fill in above the total: a discount, VAT. */
-export function SumRow({ id, label, unit, value, onChange, max }: { id: string; label: string; unit: string; value: string; onChange: (v: string) => void; max?: number }) {
+export function SumRow({
+  id,
+  label,
+  unit,
+  value,
+  onChange,
+  max,
+}: {
+  id: string;
+  label: string;
+  unit: string;
+  value: string;
+  onChange: (v: string) => void;
+  max?: number;
+}) {
   return (
     <div className="flex items-center justify-between gap-4">
       <label htmlFor={id} className="text-sm text-slate-600">
@@ -367,5 +381,47 @@ export function PaperPocket({
         <p className="mt-3 text-center text-[13px] text-pretty text-brand-100">{disabled && disabledHint ? disabledHint : note}</p>
       </div>
     </aside>
+  );
+}
+
+/** The end of a form that has the whole page: what it adds up to, and the button. */
+export function FormEnd({
+  rows,
+  note,
+  error,
+  submit,
+  disabled,
+  disabledHint,
+}: {
+  rows: { label: ReactNode; value: ReactNode }[];
+  /** One line on what happens after the button. */
+  note: string;
+  error?: string;
+  submit: ReactNode;
+  disabled: boolean;
+  disabledHint?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-line bg-white px-5 py-5 shadow-paper sm:px-7">
+      {error && (
+        <p role="alert" className="mb-4 rounded-lg bg-seal-50 px-3 py-2 text-sm font-medium text-seal-700">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <dl className="flex flex-wrap gap-x-8 gap-y-3">
+          {rows.map((r, i) => (
+            <div key={i}>
+              <dt className="text-[13px] text-slate-600">{r.label}</dt>
+              <dd className="mt-0.5 font-display text-2xl leading-tight font-bold text-ink tabular-nums">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <button disabled={disabled} className="btn-primary h-12 px-8 text-base sm:min-w-56">
+          {submit}
+        </button>
+      </div>
+      <p className="mt-3 text-[13px] text-pretty text-slate-600 sm:text-right">{disabled && disabledHint ? disabledHint : note}</p>
+    </div>
   );
 }

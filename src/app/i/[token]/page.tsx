@@ -15,10 +15,7 @@ export const metadata: Metadata = { title: "Invoice", robots: { index: false, fo
 export default async function PublicInvoicePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const admin = createAdminClient();
-  const { data: invoice } =
-    token.length >= 20
-      ? await admin.from("invoices").select("*").eq("share_token", token).maybeSingle<Invoice>()
-      : { data: null };
+  const { data: invoice } = token.length >= 20 ? await admin.from("invoices").select("*").eq("share_token", token).maybeSingle<Invoice>() : { data: null };
 
   if (!invoice) {
     return (
@@ -40,7 +37,9 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
       <div className="no-print flex justify-end">
         <PrintButton label="Print / Save as PDF" />
       </div>
-      {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
+      <div className="paper-fit">
+        {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
+      </div>
     </div>
   );
 }
