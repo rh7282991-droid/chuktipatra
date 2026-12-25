@@ -3,6 +3,7 @@ import { IconCheckCircle } from "@/components/icons";
 import { StagePanel } from "@/components/stage-panel";
 import { NewNote, NoteBoard, PlainNote, TaskNote, type NoteColor } from "@/components/task-notes";
 import type { TaskRow } from "@/components/tasks";
+import { demoFlows } from "@/lib/demo-flows";
 import { DEMO_UNTIL, demoTasks } from "@/lib/demo-tasks";
 import { getDict } from "@/lib/i18n";
 import { addDays, todayISO } from "@/lib/invoices";
@@ -70,6 +71,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     });
   const notes = pick(tasks, view);
   const samples = pick(demos, view);
+  const flows = samples.length > 0 ? demoFlows(today) : {};
   const colors = noteColors([...tasks, ...demos]);
   // Nothing new is written late or already done.
   const canWrite = view !== "late" && view !== "done";
@@ -111,10 +113,19 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             />
           )}
           {notes.map((task) => (
-            <TaskNote key={task.id} task={task} color={colors.get(task.id)!} l={l} today={today} locale={locale} />
+            <TaskNote key={task.id} task={task} color={colors.get(task.id)!} clients={clients} l={l} today={today} locale={locale} />
           ))}
           {samples.map((task) => (
-            <TaskNote key={task.id} task={task} color={colors.get(task.id)!} demo l={l} today={today} locale={locale} />
+            <TaskNote
+              key={task.id}
+              task={task}
+              color={colors.get(task.id)!}
+              demo={flows[task.id] ?? { jobs: [], moments: [] }}
+              clients={clients}
+              l={l}
+              today={today}
+              locale={locale}
+            />
           ))}
           {notes.length + samples.length === 0 && <PlainNote text={l.empty[view]} />}
         </NoteBoard>

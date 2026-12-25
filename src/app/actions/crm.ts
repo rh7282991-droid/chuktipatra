@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ACTIVITY_KINDS, CLIENT_STATUSES, DEAL_STAGES, logActivity, parseLogo, str } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
+import { todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
+import { buildFlow, type Flow, type FlowRows } from "@/lib/task-flow";
 import type { ActivityKind, ClientStatus, DealStage } from "@/lib/types";
 
 export interface CrmState {
@@ -180,6 +182,64 @@ export async function addTask(_prev: CrmState, formData: FormData): Promise<CrmS
   revalidatePath("/dashboard");
   if (clientId) revalidatePath(`/clients/${clientId}`);
   return { ok: true };
+}
+
+/** What was done for the task's client so far. Null when it could not be read. */
+export async function readTaskFlow(taskId: string, clientId: string): Promise<Flow | null> {
+  const { supabase } = await requireUser();
+  const [proposals, contracts, invoices, activities, tasks] = await Promise.all([
+    supabase
+      .from("proposals")
+      .select("id, title, total, currency, status, valid_until, contract_id, invoice_id, created_at, sent_at, viewed_at, responded_at")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("contracts")
+      .select("id, project_name, total_amount, currency, status, deadline, created_at, sent_at, signed_at")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("invoices")
+      .select("id, number, title, total, paid_amount, discount, vat_percent, currency, status, due_date, contract_id, created_at, viewed_at, paid_at")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase
+      .from("activities")
+      .select("id, kind, body, created_at")
+      .eq("client_id", clientId)
+      .in("kind", ACTIVITY_KINDS)
+      .order("created_at", { ascending: false })
+      .limit(60),
+    supabase.from("tasks").select("id, title, due_date, done, created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(30),
+  ]);
+  const failed = [proposals, contracts, invoices, activities, tasks].find((r) => r.error);
+  if (failed) {
+    console.error(failed.error);
+    return null;
+  }
+  const rows = {
+    proposals: proposals.data,
+    contracts: contracts.data,
+    invoices: invoices.data,
+    activities: activities.data,
+    tasks: tasks.data,
+  } as FlowRows;
+  return buildFlow(rows, todayISO(), { taskId, clientId });
+}
+
+/** Ties a note to a client after it was written. */
+export async function setTaskClient(taskId: string, clientId: string) {
+  const { supabase } = await requireUser();
+  const { data: client } = await supabase.from("clients").select("id").eq("id", clientId).maybeSingle();
+  if (!client) return;
+  const { error } = await supabase.from("tasks").update({ client_id: clientId }).eq("id", taskId);
+  if (error) console.error(error);
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+  revalidatePath(`/clients/${clientId}`);
 }
 
 export async function toggleTask(id: string, done: boolean) {

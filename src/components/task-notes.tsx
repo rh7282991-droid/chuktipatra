@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { addTask, deleteTask, toggleTask, type CrmState } from "@/app/actions/crm";
-import { IconCalendar, IconCheck, IconPlus, IconTrash, IconUsers } from "@/components/icons";
+import { IconArrowRight, IconCalendar, IconCheck, IconPlus, IconTrash, IconUsers } from "@/components/icons";
+import { TaskFlow } from "@/components/task-flow";
 import type { TaskRow } from "@/components/tasks";
 import type { Dict } from "@/lib/i18n";
 import { addDays, daysBetween } from "@/lib/invoices";
+import type { Flow } from "@/lib/task-flow";
 
 /** The blank note is yellow; the ones on the board take the other colours. */
 const SHEET = {
@@ -21,8 +23,14 @@ const SHEET = {
 };
 export type NoteColor = keyof typeof SHEET;
 
-const shortDate = (iso: string, locale: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+/** With the year only when it is not the year of `today`. */
+const shortDate = (iso: string, locale: string, today = iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+    year: iso.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
 
 /** Notes are never stuck on quite straight. The same note always leans the same way. */
 const LEAN = ["-rotate-[1.1deg]", "rotate-[0.8deg]", "-rotate-[0.5deg]", "rotate-[1.2deg]", "rotate-0"];
@@ -58,44 +66,70 @@ export function PlainNote({ text }: { text: string }) {
 
 const NOTE = "relative isolate flex min-h-44 flex-col p-5 sm:min-h-60";
 
-/** One task on its own note. */
+/** One task on its own note. Pressing it opens the flow of the work it belongs to. */
 export function TaskNote({
   task,
   color,
-  demo = false,
+  demo,
+  clients,
   l,
   today,
   locale,
 }: {
   task: TaskRow;
   color: NoteColor;
-  /** A sample: looks like a note, with nothing to press on it. */
-  demo?: boolean;
+  /** A sample, with its made-up flow: nothing on it can be changed. */
+  demo?: Flow;
+  clients: { id: string; name: string }[];
   l: Dict["crm"]["tasks"];
   today: string;
   locale: string;
 }) {
   const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
   const days = task.due_date ? daysBetween(today, task.due_date) : 0;
   const when = !task.due_date ? l.noDate : days === 0 ? l.today : days === 1 ? l.quickTomorrow : shortDate(task.due_date, locale);
   const count = task.done || (days >= 0 && days < 2) ? "" : (days < 0 ? l.daysLate : l.daysLeft).replace("{n}", Math.abs(days).toLocaleString(locale));
 
   // Colour is only for looks, so the date itself says when it is urgent.
-  const label =
-    task.done || !task.due_date || days > 0 ? "bg-white/55 text-ink" : days < 0 ? "bg-seal-700 text-white" : "bg-ink text-white";
+  const label = task.done || !task.due_date || days > 0 ? "bg-white/55 text-ink" : days < 0 ? "bg-seal-700 text-white" : "bg-ink text-white";
+
+  const date = (
+    <p className={`flex min-h-7 flex-wrap items-center gap-x-2 rounded-full px-3 text-[13px] font-semibold ${label}`}>
+      {when}
+      {count && <span className="font-medium">{count}</span>}
+    </p>
+  );
+  const finish = !demo && (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => start(() => toggleTask(task.id, !task.done))}
+      aria-label={`${task.done ? l.reopen : l.finish}: ${task.title}`}
+      className="group/tick relative z-10 -ml-1 inline-flex items-center gap-2.5 rounded-full py-1.5 pr-3 pl-1 text-[13px] font-semibold text-ink"
+    >
+      <span
+        className={`grid size-6 place-items-center rounded-full transition-colors ${
+          task.done || pending
+            ? "bg-ink text-white"
+            : "bg-white/75 text-transparent ring-[1.5px] ring-ink/45 ring-inset group-hover/tick:text-ink group-hover/tick:ring-ink"
+        }`}
+      >
+        <IconCheck size={13} strokeWidth={3} />
+      </span>
+      {task.done ? l.reopen : l.finish}
+    </button>
+  );
 
   return (
     <li
-      className={`${NOTE} transition duration-200 focus-within:rotate-0 hover:-translate-y-1 hover:rotate-0 motion-reduce:transition-none ${leanOf(task.id)} ${
+      className={`group/note ${NOTE} transition duration-200 focus-within:rotate-0 hover:-translate-y-1 hover:rotate-0 motion-reduce:transition-none ${leanOf(task.id)} ${
         pending ? "-translate-y-2 opacity-40" : task.done ? "opacity-75" : ""
       }`}
     >
       <Paper color={color} />
       <div className="flex min-h-9 items-center justify-between gap-2">
-        <p className={`flex min-h-7 flex-wrap items-center gap-x-2 rounded-full px-3 text-[13px] font-semibold ${label}`}>
-          {when}
-          {count && <span className="font-medium">{count}</span>}
-        </p>
+        {date}
         {demo ? (
           <span className="shrink-0 text-[13px] font-semibold text-ink/75">{l.demo}</span>
         ) : (
@@ -107,14 +141,22 @@ export function TaskNote({
             }}
             aria-label={`${l.delete}: ${task.title}`}
             title={l.delete}
-            className="-mr-2 grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition-colors hover:bg-white/50 hover:text-ink"
+            className="relative z-10 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition-colors hover:bg-white/50 hover:text-ink"
           >
             <IconTrash size={16} />
           </button>
         )}
       </div>
 
-      <p className={`mt-3 text-lg leading-relaxed font-semibold wrap-anywhere text-ink ${task.done ? "line-through" : ""}`}>{task.title}</p>
+      {/* The button covers the whole note; what else can be pressed lies above it. */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className={`mt-3 cursor-pointer text-left text-lg leading-relaxed font-semibold wrap-anywhere text-ink outline-none after:absolute after:inset-0 after:rounded-[3px] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-brand-600 ${task.done ? "line-through" : ""}`}
+      >
+        {task.title}
+      </button>
       {task.client && demo && (
         <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink/75">
           <IconUsers size={14} className="shrink-0" />
@@ -124,33 +166,40 @@ export function TaskNote({
       {task.client && !demo && (
         <Link
           href={`/clients/${task.client.id}`}
-          className="mt-1.5 flex max-w-full items-center gap-1.5 self-start text-[13px] font-medium text-ink/75 hover:text-ink hover:underline"
+          className="relative z-10 mt-1.5 flex max-w-full items-center gap-1.5 self-start text-[13px] font-medium text-ink/75 hover:text-ink hover:underline"
         >
           <IconUsers size={14} className="shrink-0" />
           <span className="truncate">{task.client.name}</span>
         </Link>
       )}
 
-      <div className="mt-auto pt-4" hidden={demo}>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => start(() => toggleTask(task.id, !task.done))}
-          aria-label={`${task.done ? l.reopen : l.finish}: ${task.title}`}
-          className="group/tick -ml-1 inline-flex items-center gap-2.5 rounded-full py-1.5 pr-3 pl-1 text-[13px] font-semibold text-ink"
+      <div className="mt-auto flex min-h-13 flex-wrap items-end justify-between gap-x-2 pt-4">
+        {finish || <span />}
+        <span
+          aria-hidden
+          className="mr-3 inline-flex items-center gap-1.5 py-2 text-[13px] font-semibold text-ink/75 transition-colors group-hover/note:text-ink"
         >
-          <span
-            className={`grid size-6 place-items-center rounded-full transition-colors ${
-              task.done || pending
-                ? "bg-ink text-white"
-                : "bg-white/75 text-transparent ring-[1.5px] ring-ink/45 ring-inset group-hover/tick:text-ink group-hover/tick:ring-ink"
-            }`}
-          >
-            <IconCheck size={13} strokeWidth={3} />
-          </span>
-          {task.done ? l.reopen : l.finish}
-        </button>
+          {l.flow.open}
+          <IconArrowRight size={15} className="transition-transform group-hover/note:translate-x-1 motion-reduce:transition-none" />
+        </span>
       </div>
+
+      {open && (
+        <TaskFlow
+          task={task}
+          sheet={SHEET[color]}
+          when={date}
+          sample={demo}
+          clients={clients}
+          t={l.flow}
+          say={{
+            day: (iso) => shortDate(iso, locale, today),
+            days: (n) => l.daysLate.replace("{n}", n.toLocaleString(locale)),
+          }}
+          action={finish}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </li>
   );
 }
@@ -222,7 +271,13 @@ export function NewNote({
 
         <div role="group" aria-label={l.when} className="mt-3 flex flex-wrap gap-1.5">
           {quick.map((q) => (
-            <button key={q.value} type="button" aria-pressed={due === q.value} onClick={() => setDue(due === q.value ? "" : q.value)} className={chip(due === q.value)}>
+            <button
+              key={q.value}
+              type="button"
+              aria-pressed={due === q.value}
+              onClick={() => setDue(due === q.value ? "" : q.value)}
+              className={chip(due === q.value)}
+            >
               {q.label}
             </button>
           ))}
