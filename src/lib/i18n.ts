@@ -29,6 +29,8 @@ const bn = {
     settings: "সেটিংস",
     groupClients: "ক্লায়েন্ট ও ডিল",
     groupDocs: "কাগজপত্র",
+    menu: "মেনু",
+    closeMenu: "মেনু বন্ধ করুন",
   },
 
   invoices: {
@@ -1099,6 +1101,8 @@ const en: Dict = {
     settings: "Settings",
     groupClients: "Clients & deals",
     groupDocs: "Paperwork",
+    menu: "Menu",
+    closeMenu: "Close menu",
   },
 
   invoices: {

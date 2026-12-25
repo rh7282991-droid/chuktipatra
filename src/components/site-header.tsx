@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { MobileMenu } from "@/components/mobile-menu";
 import type { Dict } from "@/lib/i18n";
 
 export function SiteHeader({ t, signedIn }: { t: Dict; signedIn: boolean }) {
@@ -28,12 +29,27 @@ export function SiteHeader({ t, signedIn }: { t: Dict; signedIn: boolean }) {
             </Link>
           ) : (
             <>
-              <Link href="/login" className="rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 text-sm font-semibold">
+              <Link href="/login" className="hidden rounded-lg px-3 py-2 text-white transition-colors hover:bg-white/10 text-sm font-semibold md:block">
                 {t.login}
               </Link>
               <Link href="/signup" className="btn bg-white px-4 py-2 text-brand-800 hover:bg-brand-100">
                 {t.signup}
               </Link>
+              <div className="md:hidden">
+                <MobileMenu labels={{ menu: t.nav.menu, close: t.nav.closeMenu }} heading={<Logo name={t.appName} size={24} />} onDark>
+                  <nav className="flex flex-col text-base font-semibold">
+                    {[
+                      ["/#how", t.nav.howItWorks],
+                      ["/#pricing", t.nav.plans],
+                      ["/login", t.login],
+                    ].map(([href, label]) => (
+                      <Link key={href} href={href} className="rounded-lg px-2.5 py-3 text-ink transition-colors hover:bg-paper-dark">
+                        {label}
+                      </Link>
+                    ))}
+                  </nav>
+                </MobileMenu>
+              </div>
             </>
           )}
         </div>

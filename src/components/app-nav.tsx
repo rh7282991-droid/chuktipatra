@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
 import {
   IconCheckCircle,
   IconFile,
@@ -90,7 +89,7 @@ function SideLink({ item, label, active, counts }: { item: Item; label: string; 
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[14px] transition-colors ${
+      className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[14px] transition-colors max-lg:py-2.5 max-lg:text-[15px] ${
         active
           ? "bg-brand-100/70 font-semibold text-brand-900 ring-1 ring-brand-200/70 ring-inset"
           : "font-medium text-slate-600 hover:bg-slate-50 hover:text-ink"
@@ -108,7 +107,7 @@ function SideLink({ item, label, active, counts }: { item: Item; label: string; 
   );
 }
 
-/** Desktop sidebar navigation: quiet groups, the current page sits on a white "sheet". */
+/** The workspace menu, in the desktop sidebar and in the phone menu: quiet groups, the current page sits on a white "sheet". */
 export function SideNav({ labels, openTasks, overdue }: { labels: NavLabels } & Counts) {
   const isActive = useActive();
   const counts = { openTasks, overdue };
@@ -136,49 +135,6 @@ export function SideNav({ labels, openTasks, overdue }: { labels: NavLabels } & 
       <div className="pt-4">
         <SideLink item={settingsItem} label={labels.settings} active={isActive(settingsItem.href)} counts={counts} />
       </div>
-    </nav>
-  );
-}
-
-/** Small screens: one scrollable row of tabs with an ink underline. */
-export function TabNav({ labels, openTasks, overdue }: { labels: NavLabels } & Counts) {
-  const isActive = useActive();
-  const path = usePathname();
-  const listRef = useRef<HTMLUListElement>(null);
-  const counts = { openTasks, overdue };
-  const all = [...groups.flatMap((g) => g.items), settingsItem];
-
-  // Keep the current tab in view when it sits past the right edge.
-  useEffect(() => {
-    const list = listRef.current;
-    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (list && current) list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2;
-  }, [path]);
-
-  return (
-    <nav aria-label="App" className="border-b border-line">
-      <ul
-        ref={listRef}
-        className="relative flex gap-5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
-      >
-        {all.map((item) => {
-          const active = isActive(item.href);
-          return (
-            <li key={item.href} className="shrink-0">
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`-mb-px flex items-center gap-1.5 border-b-2 py-3 text-sm transition-colors ${
-                  active ? "border-brand-600 font-semibold text-brand-800" : "border-transparent font-medium text-slate-500 hover:text-ink"
-                }`}
-              >
-                {labels[item.key]}
-                <Count item={item} counts={counts} />
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
     </nav>
   );
 }

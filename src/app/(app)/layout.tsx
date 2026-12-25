@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { signOut } from "@/app/actions/auth";
-import { SideNav, TabNav, type NavLabels } from "@/components/app-nav";
+import { SideNav, type NavLabels } from "@/components/app-nav";
 import { initials } from "@/components/crm-ui";
 import { IconLogout } from "@/components/icons";
 import { Logo } from "@/components/logo";
+import { MobileMenu } from "@/components/mobile-menu";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
@@ -42,6 +43,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const name = me?.full_name?.trim() || me?.email || "";
   const sub = me?.business_name?.trim() || me?.email || "";
 
+  const account = (
+    <div className="mt-3 border-t border-line pt-3">
+      <div className="flex items-center gap-2.5 px-2.5 py-1.5">
+        {pic?.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element -- small data URL
+          <img src={pic.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover ring-1 ring-line" />
+        ) : (
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold tracking-wide text-paper">
+            {initials(name)}
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="truncate text-[13px] leading-tight font-semibold text-ink">{name}</p>
+          {sub && sub !== name && <p className="truncate text-xs leading-tight text-slate-500">{sub}</p>}
+        </div>
+      </div>
+      <div className="mt-1 flex items-center">
+        <form action={signOut} className="ml-auto">
+          <button className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-paper-dark hover:text-ink max-lg:py-3 max-lg:text-sm">
+            <IconLogout size={14} />
+            {t.logout}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       {/* Desktop sidebar */}
@@ -52,51 +80,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <SideNav labels={labels} {...counts} />
 
-        <div className="mt-3 border-t border-line pt-3">
-          <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-            {pic?.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element -- small data URL
-              <img src={pic.avatar} alt="" className="size-8 shrink-0 rounded-full object-cover ring-1 ring-line" />
-            ) : (
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold tracking-wide text-paper">
-                {initials(name)}
-              </span>
-            )}
-            <div className="min-w-0">
-              <p className="truncate text-[13px] leading-tight font-semibold text-ink">{name}</p>
-              {sub && sub !== name && <p className="truncate text-xs leading-tight text-slate-500">{sub}</p>}
-            </div>
-          </div>
-          <div className="mt-1 flex items-center">
-            <form action={signOut} className="ml-auto">
-              <button className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-paper-dark hover:text-ink">
-                <IconLogout size={14} />
-                {t.logout}
-              </button>
-            </form>
-          </div>
-        </div>
+        {account}
       </aside>
 
-      {/* Small screens: slim bar + tabs */}
-      <div className="no-print sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur lg:hidden">
-        <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/dashboard" aria-label={t.appName}>
-            <Logo name={t.appName} size={24} />
-          </Link>
-          <div className="flex items-center gap-1">
-            <form action={signOut}>
-              <button
-                aria-label={t.logout}
-                title={t.logout}
-                className="grid size-8 place-items-center rounded-md text-slate-600 hover:bg-paper-dark"
-              >
-                <IconLogout size={16} />
-              </button>
-            </form>
-          </div>
-        </div>
-        <TabNav labels={labels} {...counts} />
+      {/* Small screens: slim bar, with the same menu behind a button */}
+      <div className="no-print sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-line bg-white px-4 sm:px-6 lg:hidden">
+        <Link href="/dashboard" aria-label={t.appName}>
+          <Logo name={t.appName} size={24} />
+        </Link>
+        <MobileMenu labels={{ menu: t.nav.menu, close: t.nav.closeMenu }} heading={<Logo name={t.appName} size={24} />} alert={counts.overdue > 0}>
+          <SideNav labels={labels} {...counts} />
+          {account}
+        </MobileMenu>
       </div>
 
       <div className="min-w-0">

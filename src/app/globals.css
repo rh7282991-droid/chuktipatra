@@ -46,6 +46,10 @@
   html {
     scroll-behavior: smooth;
   }
+  /* An open menu holds the page behind it still. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
   ::selection {
     background: var(--color-brand-200);
     color: var(--color-brand-950);
