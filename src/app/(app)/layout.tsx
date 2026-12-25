@@ -12,8 +12,7 @@ import { todayISO } from "@/lib/invoices";
 import { daysLeft, myAccess } from "@/lib/plan";
 import { adminText, planText, put } from "@/lib/plan-text";
 import { fromAll } from "@/lib/admin";
-import { syncSoon } from "@/lib/connections";
-import { createClient, getUser, myAdminDb } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 
 type Me = { full_name: string | null; business_name: string | null; email: string | null };
 
@@ -64,10 +63,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             ? { title: left === 0 ? pt.ending.today : put(pt.ending.title, { n: bn(left) }), text: pt.ending.text, tone: "warn" as const }
             : null;
   const toCheck = access.admin ? (await fromAll((db) => db.from("plan_requests").select("id").eq("status", "pending").limit(1000))).length : 0;
-
-  // Whatever the last action changed goes on to their own Supabase or CRM.
-  const user = await getUser();
-  if (user && !access.off && access.features.includes("connect")) syncSoon(await myAdminDb(), user.id);
 
   const planCard = access.off ? null : access.admin ? (
     <Link

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBranding } from "@/lib/branding";
-import { syncSoon } from "@/lib/connections";
 import { signAndSendContract } from "@/lib/contract-send";
 import { insertDesignedContract } from "@/lib/contracts-store";
 import { findOrCreateClient, logActivity, str } from "@/lib/crm";
@@ -282,7 +281,6 @@ export async function acceptProposal(token: string, _prev: RespondState, formDat
     .eq("status", "sent")
     .select("id");
   if (!updated?.length) return { error: tp.alreadyAnswered };
-  syncSoon(admin, p.owner_id);
 
   await logActivity(admin, p.owner_id, p.client_id, "note", `Proposal accepted by ${name}: ${p.title}`);
   if (p.client_id) await admin.from("clients").update({ status: "active" }).eq("id", p.client_id).eq("status", "lead");
@@ -316,7 +314,6 @@ export async function declineProposal(token: string, _prev: RespondState, formDa
     .eq("status", "sent")
     .select("id");
   if (!updated?.length) return { error: tp.alreadyAnswered };
-  syncSoon(admin, p.owner_id);
 
   await logActivity(admin, p.owner_id, p.client_id, "note", `Proposal declined: ${p.title}${reason ? ` — "${reason}"` : ""}`);
   revalidatePath(`/proposals/${p.id}`);

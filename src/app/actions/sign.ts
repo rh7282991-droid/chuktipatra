@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { syncSoon } from "@/lib/connections";
 import { logActivity } from "@/lib/crm";
 import { findRow } from "@/lib/supabase/admin";
 import { getDict } from "@/lib/i18n";
@@ -98,7 +97,6 @@ export async function signAsClient(
     revalidatePath("/invoices");
   }
 
-  syncSoon(admin, contract.owner_id);
   revalidatePath(`/sign/${token}`);
   revalidatePath(`/contracts/${contract.id}`);
   revalidatePath("/dashboard");

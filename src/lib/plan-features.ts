@@ -1,5 +1,5 @@
 /** The parts of the package rules that the browser needs too. */
-export const FEATURES = ["templates", "reminders", "claude", "connect"] as const;
+export const FEATURES = ["templates", "reminders", "claude"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** The same day n months later; the 31st becomes the last day of a shorter month. */

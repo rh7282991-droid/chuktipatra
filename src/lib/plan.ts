@@ -115,7 +115,8 @@ export const endOfDay = (isoDay: string) => `${isoDay}T23:59:59+06:00`;
 export async function getPlans(): Promise<Plan[]> {
   const { data, error } = await mainDb().from("plans").select("*").order("sort").order("price");
   if (error && !notSetUp(error)) console.error("plans:", error.message);
-  return (data ?? []) as Plan[];
+  // A database without migration 0017 still promises the connection that was taken away.
+  return ((data ?? []) as Plan[]).map((p) => ({ ...p, points: p.points.filter((x) => !x.endsWith("CRM কানেক্ট করা")) }));
 }
 
 export async function getPaySettings(): Promise<{ methods: PayMethod[]; note: string }> {

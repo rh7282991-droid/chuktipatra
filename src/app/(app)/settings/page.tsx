@@ -3,25 +3,21 @@ import { redirect } from "next/navigation";
 import { ApiKeysPanel, type ConnectedApp } from "@/components/api-keys-panel";
 import { initials, PageHeader } from "@/components/crm-ui";
 import { GoogleMark } from "@/components/google-button";
-import { IconChat, IconLink } from "@/components/icons";
+import { IconChat } from "@/components/icons";
 import { AccountPanel } from "@/components/settings/account-panel";
 import { BusinessForm } from "@/components/settings/business-form";
-import { ConnectPanel } from "@/components/settings/connect-panel";
 import { SettingsTabs } from "@/components/settings/tabs";
 import type { ApiKeyRow } from "@/lib/api-keys";
 import { getBranding } from "@/lib/branding";
-import { connectText } from "@/lib/connect-text";
-import { getConnections, SETUP_SQL } from "@/lib/connections";
-import { myAccess } from "@/lib/plan";
 import { formatDate } from "@/lib/format";
 import { googleEnabled } from "@/lib/google";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { hasPassword } from "@/lib/password";
 import { publicOrigin } from "@/lib/platform";
-import { createClient, currentShard, myAdminDb } from "@/lib/supabase/server";
+import { createClient, currentShard } from "@/lib/supabase/server";
 
-const TABS = ["business", "account", "claude", "connect"] as const;
+const TABS = ["business", "account", "claude"] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; google?: string }> }) {
   const { lang, t } = await getDict();
@@ -33,15 +29,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [branding, keysRes, appsRes, picRes, googleAvailable, h, connections, access] = await Promise.all([
+  const [branding, keysRes, appsRes, picRes, googleAvailable, h] = await Promise.all([
     getBranding(supabase, user.id, user.email ?? ""),
     supabase.from("api_keys").select("id, name, prefix, created_at, last_used_at").order("created_at", { ascending: false }),
     supabase.from("oauth_tokens").select("id, client_name, created_at, last_used_at").order("created_at", { ascending: false }),
     supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle<{ avatar: string | null }>(),
     currentShard().then(googleEnabled),
     headers(),
-    myAdminDb().then((db) => getConnections(db, user.id)),
-    myAccess(),
   ]);
   // An empty form here could overwrite real details on save, so stop instead.
   if (picRes.error) throw new Error(picRes.error.message);
@@ -112,19 +106,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             note: links.length ? links.join(", ") : s.claudeNote,
             panel: <ApiKeysPanel keys={keys} apps={apps} mcpUrl={`${publicOrigin(h)}/api/mcp`} locale={locale} t={t.mcp} />,
           },
-          // Left out until migration 0016 has been run.
-          ...(connections
-            ? [
-                {
-                  key: "connect",
-                  label: connectText.tab,
-                  face: <IconLink size={20} />,
-                  value: connections.length ? connectText.on : connectText.off,
-                  note: connections.length ? connections.map((c) => connectText[c.kind].title).join(", ") : connectText.note,
-                  panel: <ConnectPanel connections={connections} allowed={access.features.includes("connect")} setupSql={SETUP_SQL} />,
-                },
-              ]
-            : []),
         ]}
       />
     </div>

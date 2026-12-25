@@ -12,7 +12,6 @@
 | `NEXT_PUBLIC_SITE_URL` | হ্যাঁ | সাইটের আসল ঠিকানা, যেমন `https://app.example.com` |
 | `CRON_SECRET` | রিমাইন্ডারের জন্য, **গোপন** | নিজের বানানো ১৬ বা তার বেশি এলোমেলো অক্ষর |
 | `RESEND_API_KEY`, `EMAIL_FROM` | রিমাইন্ডার ইমেইলের জন্য | resend.com |
-| `CONNECTIONS_KEY` | ঐচ্ছিক, **গোপন** | কাস্টমারের নিজের Supabase/CRM-এর key লক করে রাখে; ৩২+ এলোমেলো অক্ষর। পরে বদলালে তাদের আবার কানেক্ট করতে হবে |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | ঐচ্ছিক | openrouter.ai |
 
 সব ঠিকমতো বসেছে কি না দেখতে সাইট চালুর পর `/api/health` খুলুন।

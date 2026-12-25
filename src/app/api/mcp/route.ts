@@ -1,6 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { ownerFromAuthHeader } from "@/lib/api-keys";
-import { syncSoon } from "@/lib/connections";
 import { originOf, resourceMetadataUrl, SCOPE } from "@/lib/oauth";
 import { createChuktipatraServer } from "@/lib/mcp/server";
 import { getAccess, type Access } from "@/lib/plan";
@@ -73,9 +72,7 @@ async function handle(req: Request): Promise<Response> {
   });
   await server.connect(transport);
   try {
-    const res = await transport.handleRequest(req);
-    syncSoon(db, ownerId);
-    return res;
+    return await transport.handleRequest(req);
   } finally {
     // Stateless: nothing to keep once the response is built.
     void transport.close();

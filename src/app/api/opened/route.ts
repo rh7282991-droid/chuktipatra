@@ -1,4 +1,3 @@
-import { syncSoon } from "@/lib/connections";
 import { findRow } from "@/lib/supabase/admin";
 import { getUser } from "@/lib/supabase/server";
 
@@ -27,6 +26,5 @@ export async function POST(req: Request) {
     console.error("record_view:", error.message);
     await admin.from(TABLES[kind]).update({ viewed_at: new Date().toISOString() }).eq("id", row.id).is("viewed_at", null);
   }
-  syncSoon(admin, row.owner_id);
   return done;
 }
