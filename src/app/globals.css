@@ -132,6 +132,28 @@
   @apply relative rounded-xl border border-line bg-white px-5 py-8 shadow-paper sm:px-10 sm:py-12;
   background-image: linear-gradient(to bottom, var(--color-brand-700) 0 4px, transparent 4px);
 }
+/*
+ * Holds one document. The paper keeps its real A4 width and is shrunk to the
+ * column, so it looks as it prints. On phones an own design is shrunk from a
+ * narrower sheet, which stays readable without breaking words apart.
+ */
+@utility paper-fit {
+  container-type: inline-size;
+  @supports (zoom: tan(atan2(100cqw, 1px))) {
+    @media screen and (max-width: 63.99rem) {
+      & > div {
+        width: max(560px, 100cqw);
+        zoom: min(1, tan(atan2(100cqw, 560px)));
+      }
+    }
+    @media screen and (min-width: 64rem) {
+      & > * {
+        width: max(794px, 100cqw);
+        zoom: min(1, tan(atan2(100cqw, 794px)));
+      }
+    }
+  }
+}
 @utility pill {
   @apply inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800;
 }

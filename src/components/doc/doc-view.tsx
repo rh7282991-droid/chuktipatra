@@ -83,8 +83,8 @@ export function bleedCss(block: Block, page: PageStyle, first: boolean, last = f
     paddingLeft: inner,
     paddingRight: inner,
     backgroundColor: bg,
-    // Covers the hairline seam between stacked bands at fractional pixel positions.
-    ...(bg ? { boxShadow: `0 1px 0 0 ${bg}`, position: "relative" as const } : {}),
+    // Reaches 1px over each edge, to cover the hairline seam between stacked bands at fractional pixel positions, also on a shrunk page.
+    ...(bg ? { outline: `2px solid ${bg}`, outlineOffset: -1, position: "relative" as const } : {}),
   };
 }
 

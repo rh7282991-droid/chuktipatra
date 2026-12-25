@@ -5,17 +5,17 @@ import { deleteInvoice, startInvoiceDesign } from "@/app/actions/invoices";
 import { DesignedInvoice } from "@/components/invoice/designed-invoice";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
-import { IconFile } from "@/components/icons";
+import { IconArrowRight, IconFile, IconPen, IconPrinter, IconSparkles } from "@/components/icons";
 import { InvoicePayment, InvoiceShare } from "@/components/invoice/invoice-actions";
 import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { InvoiceReminders } from "@/components/invoice/invoice-reminders";
+import { InvoiceTrack, type TrackStep } from "@/components/invoice/invoice-track";
 import { InvoiceView } from "@/components/invoice/invoice-view";
-import { ViewedNote } from "@/components/viewed-note";
 import { emailConfigured } from "@/lib/email";
 import { getBranding } from "@/lib/branding";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, shortDate } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
-import { balance, invoiceRef, invoiceState, isPartlyPaid, todayISO } from "@/lib/invoices";
+import { balance, daysBetween, invoiceRef, invoiceState, isPartlyPaid, todayISO } from "@/lib/invoices";
 import { nextReminderDate } from "@/lib/reminders";
 import { siteUrl } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
@@ -23,8 +23,10 @@ import type { Invoice, InvoicePayment as Payment, InvoiceReminder } from "@/lib/
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { t } = await getDict();
+  const { t, lang } = await getDict();
   const ti = t.invoices;
+  const td = ti.detail;
+  const locale = lang === "bn" ? "bn-BD" : "en-GB";
   const supabase = await createClient();
 
   // RLS: nothing comes back unless the signed-in user owns it.
@@ -33,21 +35,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
   const [branding, contractRes, remindersRes, paymentsRes] = await Promise.all([
     getBranding(supabase, invoice.owner_id),
-    invoice.contract_id
-      ? supabase.from("contracts").select("id, project_name").eq("id", invoice.contract_id).maybeSingle()
-      : Promise.resolve({ data: null }),
+    invoice.contract_id ? supabase.from("contracts").select("id, project_name").eq("id", invoice.contract_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase
       .from("invoice_reminders")
       .select("id, kind, status, sent_to, created_at")
       .eq("invoice_id", invoice.id)
       .order("created_at", { ascending: false })
       .limit(20),
-    supabase
-      .from("invoice_payments")
-      .select("id, amount, paid_on, method")
-      .eq("invoice_id", invoice.id)
-      .order("paid_on")
-      .order("created_at"),
+    supabase.from("invoice_payments").select("id, amount, paid_on, method").eq("invoice_id", invoice.id).order("paid_on").order("created_at"),
   ]);
   const payments = ((paymentsRes.data ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) }));
   const left = balance(invoice);
@@ -79,50 +74,85 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     },
   };
 
+  const late = daysBetween(invoice.due_date, today);
+  const dueNote =
+    late > 0
+      ? ti.list.late.replace("{n}", late.toLocaleString(locale))
+      : late === 0
+        ? ti.list.today
+        : ti.list.left.replace("{n}", (-late).toLocaleString(locale));
+  const lastSeen = invoice.last_viewed_at ?? invoice.viewed_at;
+  const steps: TrackStep[] = [
+    { title: td.made, sub: shortDate(invoice.issue_date, locale), is: "done" },
+    lastSeen
+      ? {
+          title: td.seen,
+          sub: td.seenSub
+            .replace("{n}", (invoice.view_count || 1).toLocaleString(locale))
+            .replace("{date}", new Date(lastSeen).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "Asia/Dhaka" })),
+          is: "done",
+        }
+      : { title: td.unseen, sub: td.unseenSub, is: "next" },
+    state === "paid"
+      ? { title: td.allPaid, sub: shortDate(invoice.paid_at ?? today, locale), is: "done" }
+      : { title: partly ? td.somePaid : td.waiting, sub: `${ti.list.due} ${shortDate(invoice.due_date, locale)}`, is: state === "overdue" ? "late" : "now" },
+  ];
+  const tool = "btn-secondary h-10 px-3.5 py-0";
+
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <BackLink href="/invoices">{ti.title}</BackLink>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="display font-mono text-[1.75rem] leading-tight sm:text-[2rem]">{ref}</h1>
+        <div className="flex flex-wrap gap-2">
+          {state !== "paid" && (
+            <Link href={`/invoices/${invoice.id}/edit`} className={tool} title={td.editInvoice}>
+              <IconPen size={16} />
+              {td.toolEdit}
+            </Link>
+          )}
+          {invoice.doc ? (
+            <Link href={`/invoices/${invoice.id}/design`} className={tool} title={td.editDesign}>
+              <IconSparkles size={16} />
+              {td.toolDesign}
+            </Link>
+          ) : (
+            <form action={startInvoiceDesign.bind(null, invoice.id)}>
+              <button className={tool} title={td.startDesign}>
+                <IconSparkles size={16} />
+                {td.toolDesign}
+              </button>
+            </form>
+          )}
+          <a href={url} target="_blank" rel="noopener noreferrer" className={tool}>
+            <IconPrinter size={16} />
+            {td.print}
+          </a>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="display min-w-0 text-2xl leading-tight break-words sm:text-[1.7rem]">{invoice.title}</h1>
           <InvoiceBadge state={state} label={ti.state[state]} />
         </div>
-        <p className="text-slate-600">
+        <p className="mt-1 text-sm text-slate-600">
+          <span className="tabular-nums">{ref}</span>
+          <span className="mx-2 text-slate-300" aria-hidden>
+            |
+          </span>
           {invoice.client_id ? (
-            <Link href={`/clients/${invoice.client_id}`} className="font-medium hover:text-brand-700 hover:underline">
+            <Link href={`/clients/${invoice.client_id}`} className="font-semibold text-brand-800 hover:underline">
               {invoice.client_name}
             </Link>
           ) : (
             invoice.client_name
-          )}{" "}
-          · <span className="font-semibold text-ink">{amount}</span>
-          {partly && (
-            <>
-              {" "}
-              · {ti.detail.left} <span className="font-semibold text-seal-700">{due}</span>
-            </>
           )}
         </p>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
-
-        <aside className="space-y-5">
-          {state !== "paid" && (
-            <Link href={`/invoices/${invoice.id}/edit`} className="btn-secondary w-full py-2.5 text-sm">
-              {ti.detail.editInvoice}
-            </Link>
-          )}
-          {invoice.doc ? (
-            <Link href={`/invoices/${invoice.id}/design`} className="btn-secondary w-full py-2.5 text-sm">
-              ✎ {ti.detail.editDesign}
-            </Link>
-          ) : (
-            <form action={startInvoiceDesign.bind(null, invoice.id)}>
-              <button className="btn-secondary w-full py-2.5 text-sm">✎ {ti.detail.startDesign}</button>
-            </form>
-          )}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-6">
+        {/* On phones the things to do come before the paper. */}
+        <aside className="space-y-4 lg:col-start-2 lg:row-start-1">
           <InvoicePayment
             id={invoice.id}
             state={state}
@@ -131,49 +161,55 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             currency={invoice.currency}
             payments={payments}
             today={today}
-            t={ti.detail}
+            due={dueNote}
+            locale={locale}
+            t={td}
           />
-          <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={ti.detail} />
+          <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={td} />
           {state !== "paid" && (
-            <>
-              <ViewedNote doc={invoice} t={t.views} />
-              <InvoiceReminders
-                id={invoice.id}
-                autoRemind={invoice.auto_remind}
-                hasEmail={Boolean(invoice.client_email.trim())}
-                nextLine={nextDate ? formatDate(nextDate) : null}
-                history={reminders.map((r) => ({
-                  id: r.id,
-                  kind: r.kind,
-                  status: r.status,
-                  sent_to: r.sent_to,
-                  when: new Date(r.created_at).toLocaleString("en-GB", {
-                    timeZone: "Asia/Dhaka",
-                    day: "numeric",
-                    month: "short",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  }),
-                }))}
-                testMode={!emailConfigured()}
-                t={ti.reminders}
-              />
-            </>
+            <InvoiceReminders
+              id={invoice.id}
+              autoRemind={invoice.auto_remind}
+              hasEmail={Boolean(invoice.client_email.trim())}
+              nextLine={nextDate ? shortDate(nextDate, locale) : null}
+              history={reminders.map((r) => ({
+                id: r.id,
+                kind: r.kind,
+                status: r.status,
+                sent_to: r.sent_to,
+                when: shortDate(r.created_at, locale),
+              }))}
+              testMode={!emailConfigured()}
+              t={ti.reminders}
+            />
           )}
           {contractRes.data && (
             <Link
               href={`/contracts/${contractRes.data.id}`}
-              className="card flex items-center gap-3 p-4 text-sm font-medium transition hover:border-brand-300"
+              className="flex items-center gap-3 rounded-2xl border border-line bg-white px-5 py-4 text-sm shadow-paper transition-colors hover:border-brand-300"
             >
-              <IconFile size={18} className="text-brand-700" />
-              <span className="min-w-0">
-                <span className="block text-xs text-slate-500">{ti.detail.contract}</span>
-                <span className="block truncate">{contractRes.data.project_name}</span>
+              <IconFile size={18} className="shrink-0 text-brand-700" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] text-slate-600">{td.contract}</span>
+                <span className="block truncate font-semibold text-ink">{contractRes.data.project_name}</span>
               </span>
+              <IconArrowRight size={16} className="shrink-0 text-slate-500" />
             </Link>
           )}
-          <DeleteButton action={deleteInvoice.bind(null, invoice.id)} label={ti.detail.delete} confirmText={ti.detail.confirmDelete} />
         </aside>
+
+        <div className="space-y-5 lg:col-start-1 lg:row-start-1">
+          <InvoiceTrack steps={steps} />
+          <div className="paper-fit">
+            {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
+          </div>
+          <DeleteButton
+            action={deleteInvoice.bind(null, invoice.id)}
+            label={td.delete}
+            confirmText={td.confirmDelete}
+            className="btn -ml-3 px-3 text-seal-700 hover:bg-seal-50"
+          />
+        </div>
       </div>
     </div>
   );
