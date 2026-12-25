@@ -11,18 +11,15 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
   const { t, lang } = await getDict();
   const { client } = await searchParams;
   const supabase = await createClient();
-  const { data } = await supabase.from("clients").select("id, name, email").order("name");
-  const clients = (data ?? []) as PickClient[];
-  // The user's own saved templates (table from migration 0008; empty if it isn't there yet).
-  const { data: saved } = await supabase
-    .from("contract_templates")
-    .select("id, name, doc, created_at")
-    .eq("kind", "contract")
-    .order("created_at", { ascending: false })
-    .limit(50);
-  const myTemplates = (saved ?? []) as SavedTemplate[];
   const user = await getUser();
-  const branding = await getBranding(supabase, user?.id ?? "", user?.email ?? "");
+  const [{ data }, { data: saved }, branding] = await Promise.all([
+    supabase.from("clients").select("id, name, email").order("name"),
+    // The user's own saved templates (table from migration 0008; empty if it isn't there yet).
+    supabase.from("contract_templates").select("id, name, doc, created_at").eq("kind", "contract").order("created_at", { ascending: false }).limit(50),
+    getBranding(supabase, user?.id ?? "", user?.email ?? ""),
+  ]);
+  const clients = (data ?? []) as PickClient[];
+  const myTemplates = (saved ?? []) as SavedTemplate[];
   const s = t.builder.start;
 
   return (

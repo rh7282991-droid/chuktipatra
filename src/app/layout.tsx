@@ -14,23 +14,25 @@ const inter = Inter({
   display: "swap",
 });
 
+// `subsets` only picks what is fetched ahead; other letters still load when a page uses them.
 const bengali = Noto_Sans_Bengali({
-  subsets: ["bengali", "latin"],
+  subsets: ["bengali"],
   variable: "--font-bengali",
   display: "swap",
 });
 
 // Serif for headings: gives pages the feel of a written document.
 const serifBengali = Noto_Serif_Bengali({
-  subsets: ["bengali", "latin"],
+  subsets: ["bengali"],
   weight: ["600", "700"],
   variable: "--font-serif-bn",
   display: "swap",
 });
 
-// Book serif for the agreement itself (English text).
+// Book serif for the agreement itself (English text), so only fetched where there is one.
 const serifDoc = Source_Serif_4({
   subsets: ["latin"],
+  preload: false,
   weight: ["400", "600", "700"],
   style: ["normal", "italic"],
   variable: "--font-source-serif",
@@ -55,10 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} className={`${inter.variable} ${bengali.variable} ${serifBengali.variable} ${serifDoc.variable}`}>
       {/* Extensions also add their own attributes to <body>; only this element is excused. */}
-      <body
-        suppressHydrationWarning
-        className="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased [font-feature-settings:'cv11','ss01']"
-      >
+      <body suppressHydrationWarning className="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased [font-feature-settings:'cv11','ss01']">
         <ChromeGate>
           <SiteHeader t={t} signedIn={Boolean(user)} />
         </ChromeGate>
