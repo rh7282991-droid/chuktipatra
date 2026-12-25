@@ -65,7 +65,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const [contractsRes, dealsRes, activityRes, tasksRes, invoicesRes, proposalsRes] = await Promise.all([
     supabase
       .from("contracts")
-      .select("id, project_name, client_name, client_id, total_amount, currency, status, created_at")
+      .select("id, project_name, client_name, client_id, total_amount, currency, status, created_at, sent_at, signed_at")
       .eq("client_id", id)
       .order("created_at", { ascending: false }),
     supabase.from("deals").select("*").eq("client_id", id).order("created_at", { ascending: false }),

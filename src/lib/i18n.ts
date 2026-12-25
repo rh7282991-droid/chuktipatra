@@ -711,6 +711,12 @@ const bn = {
     contracts: {
       title: "চুক্তি",
       subtitle: "সব চুক্তি আর সেগুলোর অবস্থা।",
+      draftNote: "পাঠানো বাকি",
+      waiting: "সাইনের অপেক্ষায়",
+      waitingDays: "{n} দিন ধরে সাইনের অপেক্ষায়",
+      signedNote: "দুই পক্ষ সাইন করেছেন",
+      signedOn: "{date} তারিখে",
+      none: { draft: "কোনো ড্রাফট পড়ে নেই।", sent: "সাইনের অপেক্ষায় কোনো চুক্তি নেই।", signed: "এখনো কোনো চুক্তি সাইন হয়নি।" },
     },
 
     settings: {
@@ -1744,6 +1750,12 @@ const en: Dict = {
     contracts: {
       title: "Contracts",
       subtitle: "All your contracts and their status.",
+      draftNote: "Not sent yet",
+      waiting: "Waiting for signature",
+      waitingDays: "Waiting for signature, {n} days",
+      signedNote: "Signed by both parties",
+      signedOn: "On {date}",
+      none: { draft: "No drafts left.", sent: "No contracts are waiting for a signature.", signed: "No contracts signed yet." },
     },
 
     settings: {

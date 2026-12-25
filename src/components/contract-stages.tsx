@@ -1,0 +1,56 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { IconArrowRight } from "@/components/icons";
+
+export type StageCell = {
+  key: string;
+  href: string;
+  label: string;
+  count: string;
+  money: string;
+  dot?: string;
+  active: boolean;
+  /** Follows on from the stage before it: draws the arrow between them. */
+  next?: boolean;
+};
+
+/**
+ * The road of a contract, draft to signed, with the count and money resting at
+ * each stop. It is also the filter: choosing a stop lists only those contracts.
+ */
+export function ContractStages({ label, cells }: { label: string; cells: StageCell[] }) {
+  return (
+    <nav aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-paper lg:grid-cols-4">
+      {cells.map((c) => (
+        <Link
+          key={c.key}
+          href={c.href}
+          scroll={false}
+          aria-current={c.active ? "page" : undefined}
+          className={`relative flex min-w-0 flex-col px-4 py-4 transition-colors focus-visible:-outline-offset-4 sm:px-6 sm:py-5 ${
+            c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"
+          }`}
+        >
+          {c.next && <Arrow />}
+          <span className={`flex items-center gap-2 text-[13px] font-medium ${c.active ? "text-brand-100" : "text-slate-600"}`}>
+            {c.dot && <span aria-hidden className={`size-2 shrink-0 rounded-full ${c.dot} ${c.active ? "ring-2 ring-white/40" : ""}`} />}
+            {c.label}
+          </span>
+          <span className="mt-3 font-display text-[2rem] leading-none font-bold tabular-nums">{c.count}</span>
+          <span className={`mt-3 text-sm font-semibold tabular-nums ${c.active ? "text-brand-100" : "text-slate-500"}`}>{c.money}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function Arrow(): ReactNode {
+  return (
+    <span
+      aria-hidden
+      className="absolute top-1/2 left-0 z-10 hidden size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-slate-500 lg:grid"
+    >
+      <IconArrowRight size={13} />
+    </span>
+  );
+}
