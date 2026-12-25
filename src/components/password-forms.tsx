@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { requestPasswordReset, setNewPassword, type AuthState } from "@/app/actions/auth";
+import { MIN_PASSWORD } from "@/lib/password";
 import type { Dict } from "@/lib/i18n";
 import { submitWithoutReset } from "@/lib/submit";
 
@@ -47,14 +48,14 @@ export function NewPasswordForm({ t }: { t: Dict["auth"] }) {
         <label className="label" htmlFor="password">
           {t.newPassword}
         </label>
-        <input className="input" id="password" name="password" type="password" required minLength={6} autoComplete="new-password" />
+        <input className="input" id="password" name="password" type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" />
         <p className="hint">{t.passwordHint}</p>
       </div>
       <div>
         <label className="label" htmlFor="password2">
           {t.repeatPassword}
         </label>
-        <input className="input" id="password2" name="password2" type="password" required minLength={6} autoComplete="new-password" />
+        <input className="input" id="password2" name="password2" type="password" required minLength={MIN_PASSWORD} autoComplete="new-password" />
       </div>
       <FormError text={state.error} />
       <button className="btn-primary w-full py-3.5 text-base" disabled={pending}>

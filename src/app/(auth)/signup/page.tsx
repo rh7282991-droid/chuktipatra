@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signUp } from "@/app/actions/auth";
 import { AuthForm } from "@/components/auth-form";
+import { GoogleSignIn } from "@/components/google-button";
 import { getDict } from "@/lib/i18n";
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
@@ -11,6 +12,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
     <div className="mx-auto max-w-sm">
       <h1 className="display text-3xl">{t.auth.signupTitle}</h1>
       <p className="mt-2 mb-8 text-slate-600">{t.tagline}</p>
+      <GoogleSignIn t={t.auth} next={safe} />
       <AuthForm
         action={signUp}
         withName

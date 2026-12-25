@@ -3,6 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { createApiKey, deleteApiKey, disconnectApp, type ApiKeyState } from "@/app/actions/api-keys";
 import { IconTrash } from "@/components/icons";
+import { Card } from "@/components/settings/parts";
 import type { ApiKeyRow } from "@/lib/api-keys";
 import { formatDate } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
@@ -17,9 +18,13 @@ function CopyBox({ text, t }: { text: string; t: Dict["mcp"] }) {
       <button
         type="button"
         onClick={async () => {
-          await navigator.clipboard.writeText(text);
-          setDone(true);
-          setTimeout(() => setDone(false), 2000);
+          try {
+            await navigator.clipboard.writeText(text);
+            setDone(true);
+            setTimeout(() => setDone(false), 2000);
+          } catch {
+            window.prompt("", text); // clipboard blocked: copy by hand
+          }
         }}
         className="absolute top-2 right-2 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
       >
@@ -39,6 +44,8 @@ export interface ConnectedApp {
 export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; apps: ConnectedApp[]; mcpUrl: string; t: Dict["mcp"] }) {
   const [state, action, pending] = useActionState<ApiKeyState, FormData>(createApiKey, {});
   const [removing, startRemove] = useTransition();
+  const [failed, setFailed] = useState(false);
+  const remove = (action: (id: string) => Promise<boolean>, id: string) => startRemove(async () => setFailed(!(await action(id))));
   const key = state.key ?? t.keyHere;
 
   const codeCmd = `claude mcp add --transport http chuktipatra ${mcpUrl} --header "Authorization: Bearer ${key}"`;
@@ -57,39 +64,36 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; app
   );
 
   return (
-    <section className="card space-y-6 p-5 sm:p-7">
-      <div>
-        <h2 className="font-display text-xl font-bold">{t.title}</h2>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-600">{t.subtitle}</p>
-      </div>
-
-      <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="font-semibold text-ink">{t.connectTitle}</p>
-          <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-semibold text-brand-800">{t.connectBadge}</span>
+    <div className="max-w-3xl space-y-6">
+      {failed && (
+        <p role="alert" className="rounded-xl bg-seal-50 px-4 py-3 text-sm font-medium text-seal-700">
+          {t.failed}
+        </p>
+      )}
+      <Card title={t.title} sub={t.subtitle}>
+        <div className="px-5 py-5 sm:px-6">
+          <ol className="space-y-3">
+            {t.connectSteps.map((step, i) => (
+              <li key={step} className="flex gap-3 text-sm text-slate-700">
+                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white">{i + 1}</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <div className="mt-4">
+            <CopyBox text={mcpUrl} t={t} />
+          </div>
+          <p className="mt-3 text-[13px] text-slate-500">{t.connectText}</p>
         </div>
-        <p className="mt-1 text-sm text-slate-600">{t.connectText}</p>
-        <ol className="mt-3 space-y-2">
-          {t.connectSteps.map((s, i) => (
-            <li key={s} className="flex gap-2.5 text-sm text-slate-700">
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-600 text-[11px] font-bold text-white">{i + 1}</span>
-              {s}
-            </li>
-          ))}
-        </ol>
-        <div className="mt-3">
-          <CopyBox text={mcpUrl} t={t} />
-        </div>
-      </div>
+      </Card>
 
-      <div>
-        <p className="mb-2 text-sm font-semibold text-slate-700">{t.appsTitle}</p>
+      <Card title={t.appsTitle}>
         {apps.length === 0 ? (
-          <p className="text-sm text-slate-500">{t.appsNone}</p>
+          <p className="px-5 py-4 text-sm text-slate-500 sm:px-6">{t.appsNone}</p>
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          <ul className="divide-y divide-line">
             {apps.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
+              <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 text-sm sm:px-6">
                 <span className="font-semibold">{a.client_name || "MCP"}</span>
                 <span className="text-slate-500">
                   {t.appsConnected} {formatDate(a.created_at)} · {t.lastUsed} {a.last_used_at ? formatDate(a.last_used_at) : t.never}
@@ -98,7 +102,7 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; app
                   type="button"
                   disabled={removing}
                   onClick={() => {
-                    if (window.confirm(t.confirmDisconnect)) startRemove(() => disconnectApp(a.id));
+                    if (window.confirm(t.confirmDisconnect)) remove(disconnectApp, a.id);
                   }}
                   className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-semibold text-seal-700 hover:bg-seal-50"
                 >
@@ -108,14 +112,14 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; app
             ))}
           </ul>
         )}
-      </div>
+      </Card>
 
-      <details className="group rounded-2xl border border-line">
-        <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-paper">
+      <details className="group card p-0">
+        <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-slate-700 sm:px-6 [&::-webkit-details-marker]:hidden">
           <span className="mr-1.5 inline-block transition-transform group-open:rotate-90">›</span>
           {t.advancedTitle}
         </summary>
-        <div className="space-y-6 border-t border-line p-4">
+        <div className="space-y-6 border-t border-line px-5 py-5 sm:px-6">
 
       <form action={action} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1">
@@ -168,7 +172,7 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; app
                   type="button"
                   disabled={removing}
                   onClick={() => {
-                    if (window.confirm(t.confirmDelete)) startRemove(() => deleteApiKey(k.id));
+                    if (window.confirm(t.confirmDelete)) remove(deleteApiKey, k.id);
                   }}
                   className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-seal-700 hover:bg-seal-50"
                 >
@@ -182,6 +186,6 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, t }: { keys: ApiKeyRow[]; app
       </div>
         </div>
       </details>
-    </section>
+    </div>
   );
 }

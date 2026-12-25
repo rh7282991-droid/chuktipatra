@@ -35,15 +35,20 @@ export async function createApiKey(_prev: ApiKeyState, formData: FormData): Prom
   return { key };
 }
 
-export async function deleteApiKey(id: string) {
+/** True when the key is gone. */
+export async function deleteApiKey(id: string): Promise<boolean> {
   const supabase = await createClient();
-  await supabase.from("api_keys").delete().eq("id", id);
+  const { error } = await supabase.from("api_keys").delete().eq("id", id);
+  if (error) console.error(error);
   revalidatePath("/settings");
+  return !error;
 }
 
 /** Disconnects an app that connected through OAuth (its tokens stop working at once). */
-export async function disconnectApp(id: string) {
+export async function disconnectApp(id: string): Promise<boolean> {
   const supabase = await createClient();
-  await supabase.from("oauth_tokens").delete().eq("id", id);
+  const { error } = await supabase.from("oauth_tokens").delete().eq("id", id);
+  if (error) console.error(error);
   revalidatePath("/settings");
+  return !error;
 }

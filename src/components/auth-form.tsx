@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { AuthState } from "@/app/actions/auth";
+import { MIN_PASSWORD } from "@/lib/password";
 import { submitWithoutReset } from "@/lib/submit";
 
 interface Labels {
@@ -69,7 +70,7 @@ export function AuthForm({
           name="password"
           type="password"
           required
-          minLength={6}
+          minLength={withName ? MIN_PASSWORD : undefined}
           autoComplete={withName ? "new-password" : "current-password"}
         />
         {withName && <p className="hint">{labels.passwordHint}</p>}

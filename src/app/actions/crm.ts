@@ -200,18 +200,15 @@ export async function deleteTask(id: string) {
 
 // ---------------------------------------------------------------- settings
 
-export async function saveSettings(_prev: CrmState, formData: FormData): Promise<CrmState> {
+/** What clients see on contracts, proposals and invoices. */
+export async function saveBusiness(_prev: CrmState, formData: FormData): Promise<CrmState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
   const logo = parseLogo(String(formData.get("logo") ?? ""));
   if (logo === "invalid") return { error: t.crm.settings.badLogo };
-  const fullName = str(formData, "full_name", 200);
-  if (!fullName) return { error: t.errors.required };
-
   const { error } = await supabase
     .from("profiles")
     .update({
-      full_name: fullName,
       business_name: str(formData, "business_name", 200),
       phone: str(formData, "phone", 60),
       address: str(formData, "address", 300),
@@ -223,14 +220,22 @@ export async function saveSettings(_prev: CrmState, formData: FormData): Promise
     console.error(error);
     return { error: t.errors.generic };
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
 
-  // Profile picture: its own update, so the rest still saves before migration 0012 adds the column.
+/** The freelancer's own name and picture. */
+export async function saveProfile(_prev: CrmState, formData: FormData): Promise<CrmState> {
+  const { t } = await getDict();
+  const { supabase, user } = await requireUser();
+  const fullName = str(formData, "full_name", 200);
+  if (!fullName) return { error: t.errors.required };
   const avatar = parseLogo(String(formData.get("avatar") ?? ""));
   if (avatar === "invalid") return { error: t.crm.settings.badLogo };
-  const { error: avatarError } = await supabase.from("profiles").update({ avatar }).eq("id", user.id);
-  if (avatarError) {
-    console.error(avatarError);
-    if (avatar) return { error: t.errors.generic };
+  const { error } = await supabase.from("profiles").update({ full_name: fullName, avatar }).eq("id", user.id);
+  if (error) {
+    console.error(error);
+    return { error: t.errors.generic };
   }
   revalidatePath("/", "layout");
   return { ok: true };

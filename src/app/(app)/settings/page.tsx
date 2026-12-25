@@ -1,11 +1,21 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { ApiKeysPanel, type ConnectedApp } from "@/components/api-keys-panel";
 import { PageHeader } from "@/components/crm-ui";
-import { SettingsForm } from "@/components/settings-form";
+import { GoogleMark } from "@/components/google-button";
+import { AccountPanel } from "@/components/settings/account-panel";
+import { BusinessForm } from "@/components/settings/business-form";
+import { SettingsTabs } from "@/components/settings/tabs";
 import type { ApiKeyRow } from "@/lib/api-keys";
 import { getBranding } from "@/lib/branding";
+import { formatDate } from "@/lib/format";
+import { googleEnabled } from "@/lib/google";
 import { getDict } from "@/lib/i18n";
-import { headers } from "next/headers";
-import { createClient, getUser } from "@/lib/supabase/server";
+import { todayISO } from "@/lib/invoices";
+import { hasPassword } from "@/lib/password";
+import { createClient } from "@/lib/supabase/server";
+
+const TABS = ["business", "account", "claude"] as const;
 
 /** The address this page is open on, so the MCP link is right on any domain. */
 async function currentOrigin(): Promise<string> {
@@ -16,23 +26,74 @@ async function currentOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; google?: string }> }) {
   const { t } = await getDict();
-  const [supabase, user] = await Promise.all([createClient(), getUser()]);
-  const [branding, { data: keys }, { data: apps }, { data: pic }] = await Promise.all([
-    getBranding(supabase, user!.id, user!.email ?? ""),
+  const sp = await searchParams;
+  const supabase = await createClient();
+  // The full user record (not just the token): it lists the ways this account can log in.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [branding, keysRes, appsRes, picRes, googleAvailable, origin] = await Promise.all([
+    getBranding(supabase, user.id, user.email ?? ""),
     supabase.from("api_keys").select("id, name, prefix, created_at, last_used_at").order("created_at", { ascending: false }),
-    // Apps connected with the "Connect" (OAuth) flow. Empty until migration 0011 is run.
     supabase.from("oauth_tokens").select("id, client_name, created_at, last_used_at").order("created_at", { ascending: false }),
-    // Profile picture. Empty until migration 0012 is run.
-    supabase.from("profiles").select("avatar").eq("id", user!.id).maybeSingle<{ avatar: string | null }>(),
+    supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle<{ avatar: string | null }>(),
+    googleEnabled(),
+    currentOrigin(),
   ]);
+  // An empty form here could overwrite real details on save, so stop instead.
+  if (picRes.error) throw new Error(picRes.error.message);
+
+  const identities = user.identities ?? [];
+  const google = identities.find((i) => i.provider === "google");
+  const s = t.crm.settings;
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t.crm.settings.title} subtitle={t.crm.settings.subtitle} />
-      <SettingsForm initial={branding} initialAvatar={pic?.avatar ?? null} t={t.crm.settings} />
-      <ApiKeysPanel keys={(keys ?? []) as ApiKeyRow[]} apps={(apps ?? []) as ConnectedApp[]} mcpUrl={`${await currentOrigin()}/api/mcp`} t={t.mcp} />
+      <PageHeader title={s.title} subtitle={s.subtitle} />
+      <SettingsTabs
+        label={s.title}
+        initial={TABS.find((x) => x === sp.tab) ?? "business"}
+        tabs={[
+          { key: "business", label: s.tabs.business, panel: <BusinessForm initial={branding} today={formatDate(todayISO())} t={s} /> },
+          {
+            key: "account",
+            label: s.tabs.account,
+            panel: (
+              <AccountPanel
+                name={branding.full_name}
+                avatar={picRes.data?.avatar ?? null}
+                login={{
+                  email: user.email ?? "",
+                  hasPassword: hasPassword(user),
+                  google: google ? String(google.identity_data?.email ?? user.email ?? "") : null,
+                  googleAvailable,
+                  canRemoveGoogle: identities.length > 1,
+                }}
+                googleResult={sp.google}
+                googleMark={<GoogleMark />}
+                t={s}
+                ta={t.auth}
+              />
+            ),
+          },
+          {
+            key: "claude",
+            label: s.tabs.claude,
+            panel: (
+              <ApiKeysPanel
+                keys={(keysRes.data ?? []) as ApiKeyRow[]}
+                apps={(appsRes.data ?? []) as ConnectedApp[]}
+                mcpUrl={`${origin}/api/mcp`}
+                t={t.mcp}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }
