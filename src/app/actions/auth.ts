@@ -4,11 +4,13 @@ import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { isAdmin } from "@/lib/admin";
 import { newAccountShard, shardOfEmail } from "@/lib/databases";
 import { createClient, currentShard, pickShard } from "@/lib/supabase/server";
 import { GOOGLE_FLOW_COOKIE, GOOGLE_LINKING } from "@/lib/google";
 import { getDict } from "@/lib/i18n";
 import { siteUrl } from "@/lib/signing";
+import { adminText } from "@/lib/plan-text";
 import { hasPassword, MIN_PASSWORD } from "@/lib/password";
 
 /** Only same-site paths, so a crafted link can't send people elsewhere. */
@@ -42,6 +44,29 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
 
   revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next")));
+}
+
+/** The admin's login. Anyone else is turned away before this browser is logged in at all. */
+export async function adminSignIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const { t } = await getDict();
+  const email = String(formData.get("email") ?? "").trim();
+  const shard = await loginShard(email);
+  const check = createPlainClient(shard.url, shard.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await check.auth.signInWithPassword({ email, password: String(formData.get("password") ?? "") });
+  if (error || !data.session) return { error: error?.status === 429 ? t.auth.resetTooMany : t.auth.invalid };
+  if (!(await isAdmin(shard, data.user.id))) {
+    await check.auth.signOut({ scope: "local" });
+    return { error: adminText.login.notAdmin };
+  }
+  const { access_token, refresh_token } = data.session;
+  const { error: sessionError } = await (await createClient(shard)).auth.setSession({ access_token, refresh_token });
+  if (sessionError) {
+    console.error(sessionError);
+    return { error: t.errors.generic };
+  }
+  await pickShard(shard);
+  revalidatePath("/", "layout");
+  redirect("/admin");
 }
 
 export async function signUp(_prev: AuthState, formData: FormData): Promise<AuthState> {
@@ -222,4 +247,11 @@ export async function signOut() {
   await supabase.auth.signOut({ scope: "local" });
   revalidatePath("/", "layout");
   redirect("/");
+}
+
+export async function adminSignOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  revalidatePath("/", "layout");
+  redirect("/admin/login");
 }

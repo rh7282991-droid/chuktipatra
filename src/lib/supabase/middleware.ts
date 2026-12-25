@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { publicOrigin } from "@/lib/platform";
 import { SHARD_COOKIE, shardFor } from "@/lib/shards";
 
-const PROTECTED = ["/dashboard", "/contracts", "/clients", "/pipeline", "/proposals", "/tasks", "/invoices", "/settings", "/plan", "/admin"];
+const PROTECTED = ["/dashboard", "/contracts", "/clients", "/pipeline", "/proposals", "/tasks", "/invoices", "/settings", "/plan"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 /** Refreshes the Supabase session cookie on every request and
@@ -31,6 +31,11 @@ export async function updateSession(request: NextRequest) {
   const user = data?.claims?.sub ? data.claims : null;
 
   const path = request.nextUrl.pathname;
+
+  // The admin has a login of their own.
+  if (!user && path.startsWith("/admin")) {
+    return path === "/admin/login" ? response : NextResponse.redirect(new URL("/admin/login", publicOrigin(request.headers)));
+  }
 
   if (!user && PROTECTED.some((p) => path.startsWith(p))) {
     return NextResponse.redirect(new URL("/login", publicOrigin(request.headers)));

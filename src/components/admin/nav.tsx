@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconArrowLeft, IconFile, IconGrid, IconPhone, IconReceipt, IconUsers, IconWallet } from "@/components/icons";
+import { adminSignOut } from "@/app/actions/auth";
+import { IconArrowLeft, IconFile, IconGrid, IconLogout, IconPhone, IconReceipt, IconUsers, IconWallet } from "@/components/icons";
 import { adminText } from "@/lib/plan-text";
 
 const t = adminText.nav;
@@ -49,6 +50,12 @@ export function AdminNav({ waiting }: { waiting: number }) {
         <IconArrowLeft size={18} />
         {adminText.back}
       </Link>
+      <form action={adminSignOut}>
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium text-brand-100 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-white">
+          <IconLogout size={18} />
+          {adminText.logout}
+        </button>
+      </form>
     </nav>
   );
 }

@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import type { Access, Feature } from "@/lib/plan";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -6,19 +6,28 @@ import { shards, type Shard } from "@/lib/shards";
 import { createAdminClient, findRow } from "@/lib/supabase/admin";
 import { createClient, currentShard } from "@/lib/supabase/server";
 
+export async function isAdmin(shard: Shard, userId: string): Promise<boolean> {
+  const { data } = await createAdminClient(shard).from("admins").select("user_id").eq("user_id", userId).maybeSingle();
+  return Boolean(data);
+}
+
+/** Who is logged in here, if anyone, and whether that is an admin. */
+export const whoIsAdmin = cache(async () => {
+  const {
+    data: { user },
+  } = await (await createClient()).auth.getUser();
+  const shard = await currentShard();
+  return { user, shard, admin: user ? await isAdmin(shard, user.id) : false };
+});
+
 /**
- * Lets only admins through; everyone else gets "not found". Every admin page,
+ * Lets only admins through; everyone else gets the admin login. Every admin page,
  * route and action calls this itself. `reviewer` is the admin's id where it can
  * be stored: only in the project the admin's own account is in.
  */
 export const requireAdmin = cache(async () => {
-  const {
-    data: { user },
-  } = await (await createClient()).auth.getUser();
-  if (!user) notFound();
-  const shard = await currentShard();
-  const { data } = await createAdminClient(shard).from("admins").select("user_id").eq("user_id", user.id).maybeSingle();
-  if (!data) notFound();
+  const { user, shard, admin } = await whoIsAdmin();
+  if (!user || !admin) redirect("/admin/login");
   return { user, reviewer: (n: number) => (n === shard.n ? user.id : null) };
 });
 
