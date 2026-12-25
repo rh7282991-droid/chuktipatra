@@ -302,6 +302,23 @@
   pointer-events: none;
 }
 
+/* Designer: a value that comes from the form (client's name, dates, amounts). The tint follows the text colour,
+   so it shows on white paper and on dark covers alike. */
+.field-chip {
+  border-radius: 0.2em;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: 0 0 0 0.12em color-mix(in srgb, currentColor 11%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  cursor: help;
+}
+.field-chip[data-empty] {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
+  opacity: 0.55;
+}
+
 /* Slim scrollbars without the up/down arrow buttons (Windows shows them by default). */
 ::-webkit-scrollbar {
   width: 10px;

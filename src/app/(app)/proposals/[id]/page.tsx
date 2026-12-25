@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import { deleteProposal } from "@/app/actions/proposals";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
-import { IconCheckCircle, IconFile, IconReceipt, IconSend } from "@/components/icons";
+import { IconCheckCircle, IconFile, IconPen, IconReceipt, IconSend, IconSparkles } from "@/components/icons";
 import { ProposalSendPanel, ProposalShare } from "@/components/proposal/proposal-actions";
 import { ProposalBadge } from "@/components/proposal/proposal-badge";
 import { DesignedProposal } from "@/components/proposal/designed-proposal";
 import { ViewedNote } from "@/components/viewed-note";
 import { getBranding } from "@/lib/branding";
+import { countBlanks, type Doc } from "@/lib/doc/model";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { dhakaDate, invoiceRef } from "@/lib/invoices";
@@ -22,7 +23,7 @@ type Step = { label: string; note: string; done: boolean; skipped?: boolean; hre
 
 export default async function ProposalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { t } = await getDict();
+  const { t, lang } = await getDict();
   const tp = t.proposals;
   const td = tp.detail;
   const supabase = await createClient();
@@ -33,13 +34,13 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const [branding, contractRes, invoiceRes] = await Promise.all([
     getBranding(supabase, proposal.owner_id),
     proposal.contract_id
-      ? supabase.from("contracts").select("id, project_name, status").eq("id", proposal.contract_id).maybeSingle()
+      ? supabase.from("contracts").select("id, project_name, status, doc").eq("id", proposal.contract_id).maybeSingle()
       : Promise.resolve({ data: null }),
     proposal.invoice_id
       ? supabase.from("invoices").select("id, number, status").eq("id", proposal.invoice_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-  const contract = contractRes.data as { id: string; project_name: string; status: ContractStatus } | null;
+  const contract = contractRes.data as { id: string; project_name: string; status: ContractStatus; doc: Doc | null } | null;
   const invoice = invoiceRes.data as { id: string; number: number; status: string } | null;
 
   const state = proposalState(proposal);
@@ -48,6 +49,10 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const advance = advanceAmount(total, proposal.advance_percent);
   const from = brandName(branding);
   const url = proposal.share_token ? `${siteUrl()}/p/${proposal.share_token}` : "";
+
+  const blanks = proposal.status === "draft" ? countBlanks(proposal.doc) : 0;
+  const contractBlanks = contract?.status === "draft" ? countBlanks(contract.doc) : 0;
+  const count = (n: number) => n.toLocaleString(lang === "bn" ? "bn-BD" : "en-US");
 
   const steps: Step[] = [
     {
@@ -150,14 +155,30 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         })}
       </ol>
 
+      {blanks > 0 && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div>
+            <p className="font-display font-bold text-amber-950">{td.blanksTitle.replace("{n}", count(blanks))}</p>
+            <p className="mt-0.5 text-sm text-amber-900">{td.blanksHelp}</p>
+          </div>
+          <Link href={`/proposals/${proposal.id}/design`} className="btn-primary shrink-0 px-5 py-2.5 text-sm">
+            <IconPen size={16} />
+            {td.blanksFill}
+          </Link>
+        </div>
+      )}
+
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <DesignedProposal proposal={proposal} branding={branding} />
+        <div className="paper-fit">
+          <DesignedProposal proposal={proposal} branding={branding} />
+        </div>
 
         <aside className="space-y-5">
           {proposal.status === "draft" ? (
             <>
               <Link href={`/proposals/${proposal.id}/design`} className="btn-secondary w-full py-2.5 text-sm">
-                ✎ {td.editDesign}
+                <IconSparkles size={16} />
+                {td.editDesign}
               </Link>
               {contract && (
                 <Link
@@ -168,6 +189,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
                   <span className="min-w-0">
                     <span className="block text-xs text-slate-500">{td.contract}</span>
                     <span className="block truncate">{contract.status === "draft" ? td.reviewContract : td.openContract}</span>
+                    {contractBlanks > 0 && <span className="block text-xs font-semibold text-amber-800">{td.contractBlanks.replace("{n}", count(contractBlanks))}</span>}
                   </span>
                 </Link>
               )}

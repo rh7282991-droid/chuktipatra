@@ -1,17 +1,18 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- data URL images */
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { saveDoc } from "@/app/actions/contracts";
 import { saveInvoiceDoc } from "@/app/actions/invoices";
 import { saveProposalDoc } from "@/app/actions/proposals";
 import { saveAsTemplate } from "@/app/actions/templates";
 import { bleedCss, BlockView, blockCss, colCss, rowCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
-import { Editable, type EditableHandle } from "@/components/doc/editable";
+import { Editable, FieldChipsContext, type EditableHandle, type FieldChips } from "@/components/doc/editable";
 import { BlockInspector, PageInspector } from "@/components/doc/inspector";
 import { BackLink } from "@/components/crm-ui";
-import { IconTrash } from "@/components/icons";
+import { IconPen, IconTrash } from "@/components/icons";
 import { INVOICE_FIELDS } from "@/lib/doc/invoice-fields";
 import { PROPOSAL_FIELDS } from "@/lib/doc/proposal-fields";
 import {
@@ -59,6 +60,7 @@ export function DocBuilder({
   logo,
   names,
   backHref,
+  editHref,
   t,
   kind = "contract",
   data = null,
@@ -70,9 +72,11 @@ export function DocBuilder({
   logo: string | null;
   names: SignatureNames;
   backHref: string;
+  /** The form where the values in the text can be changed. */
+  editHref?: string;
   t: T;
   kind?: DocKind;
-  /** Invoices: the invoice's real values, shown in the items block and in preview. */
+  /** Invoices and proposals: the document's real values, shown in place of its {{fields}}. */
   data?: InvoiceData | null;
   lang?: Lang;
 }) {
@@ -86,6 +90,15 @@ export function DocBuilder({
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [templateDialog, setTemplateDialog] = useState<null | "save" | "finish">(null);
   const router = useRouter();
+  const fields = useMemo<FieldChips | null>(() => {
+    if (!data || !hasLiveData(kind)) return null;
+    const list = kind === "proposal" ? PROPOSAL_FIELDS : INVOICE_FIELDS;
+    return {
+      chips: Object.fromEntries(list.map((f) => [f.key, { label: f[lang], value: data.fields[f.key] ?? "" }])),
+      hint: t.fields.chip,
+      emptyHint: t.fields.chipEmpty,
+    };
+  }, [data, kind, lang, t]);
 
   // ---------------------------------------------------------------- history
   const past = useRef<Doc[]>([]);
@@ -515,7 +528,7 @@ export function DocBuilder({
                 </button>
               ))}
             </div>
-            {hasLiveData(kind) && <FieldsPanel t={t} lang={lang} kind={kind} />}
+            {fields && <FieldsPanel t={t} kind={kind} fields={fields} editHref={editHref} />}
           </aside>
         )}
 
@@ -540,12 +553,14 @@ export function DocBuilder({
                   {t.emptyCanvas}
                 </div>
               )}
-              {doc.blocks.map((b, i) => (
-                <div key={b.id} style={bleedCss(b, doc.page, i === 0)}>
-                  {lineAt(null, i) && <DropLine />}
-                  {frame(b, null, i)}
-                </div>
-              ))}
+              <FieldChipsContext value={fields}>
+                {doc.blocks.map((b, i) => (
+                  <div key={b.id} style={bleedCss(b, doc.page, i === 0)}>
+                    {lineAt(null, i) && <DropLine />}
+                    {frame(b, null, i)}
+                  </div>
+                ))}
+              </FieldChipsContext>
               {lineAt(null, doc.blocks.length) && <DropLine />}
             </div>
           </div>
@@ -585,39 +600,55 @@ export function DocBuilder({
   );
 }
 
-/** Invoice designer: the {{fields}} that are filled in from each invoice. Click to copy. */
-function FieldsPanel({ t, lang, kind }: { t: T; lang: Lang; kind: DocKind }) {
-  const fields = kind === "proposal" ? PROPOSAL_FIELDS : INVOICE_FIELDS;
+/** The document's own values. Click one to put it where the caret is (or copy it when no text is being edited). */
+function FieldsPanel({ t, kind, fields, editHref }: { t: T; kind: DocKind; fields: FieldChips; editHref?: string }) {
   const [copied, setCopied] = useState<string | null>(null);
+  const use = async (key: string) => {
+    const token = `{{${key}}}`;
+    if ((document.activeElement as HTMLElement | null)?.isContentEditable) {
+      document.execCommand("insertText", false, token);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(token);
+    } catch {
+      return; // clipboard blocked
+    }
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 2000);
+  };
   return (
     <div className="mt-4 border-t border-slate-100 pt-3 lg:mt-5 lg:pt-4">
       <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">{kind === "proposal" ? t.fields.titleProposal : t.fields.title}</p>
-      <p className="mb-2 text-[11px] leading-snug text-slate-400">{kind === "proposal" ? t.fields.hintProposal : t.fields.hint}</p>
+      <p className="mt-1 text-[11px] leading-snug text-slate-500">{t.fields.hint}</p>
+      {editHref && (
+        <Link href={editHref} className="btn-secondary mt-2 w-full px-3 py-1.5 text-xs">
+          <IconPen size={13} />
+          {t.fields.edit}
+        </Link>
+      )}
+      <p className="mt-3 mb-1 text-[11px] leading-snug text-slate-500">{t.fields.insertHint}</p>
       <ul className="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3 lg:max-h-none lg:grid-cols-1 lg:overflow-visible">
-        {fields.map((f) => {
-          const token = `{{${f.key}}}`;
-          return (
-            <li key={f.key}>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(token);
-                  } catch {
-                    /* clipboard blocked: the token is shown, the user can type it */
-                  }
-                  setCopied(f.key);
-                  setTimeout(() => setCopied((c) => (c === f.key ? null : c)), 1500);
-                }}
-                title={t.fields.copy}
-                className="w-full rounded-lg px-2 py-1 text-left transition hover:bg-brand-50"
-              >
-                <span className="block text-xs font-semibold text-slate-700">{f[lang]}</span>
-                <code className="text-[11px] text-brand-700">{copied === f.key ? `✓ ${t.fields.copied}` : token}</code>
-              </button>
-            </li>
-          );
-        })}
+        {Object.entries(fields.chips).map(([key, f]) => (
+          <li key={key} className="min-w-0">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()} // keeps the caret in the text
+              onClick={() => use(key)}
+              title={t.fields.insert}
+              className="w-full rounded-lg px-2 py-1 text-left transition hover:bg-brand-50"
+            >
+              <span className="block text-[11px] text-slate-500">{f.label}</span>
+              {copied === key ? (
+                <span className="block text-xs font-semibold text-brand-700">✓ {t.fields.copied}</span>
+              ) : (
+                <span className={`block truncate text-xs font-semibold ${f.value.trim() ? "text-slate-800" : "text-slate-400"}`}>
+                  {f.value.trim() || t.fields.empty}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   );

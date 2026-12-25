@@ -204,8 +204,8 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     }
   }
   refresh(undefined, contractId, clientId);
-  // Straight into the designer, where the user can make it their own.
-  redirect(`/invoices/${created.id}/design`);
+  // Straight to the finished invoice, ready to send. The designer is one click away there.
+  redirect(`/invoices/${created.id}`);
 }
 
 /** Fix the details of an invoice that isn't fully paid. The client's link stays the same. */

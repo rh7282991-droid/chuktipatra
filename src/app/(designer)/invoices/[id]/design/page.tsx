@@ -29,6 +29,7 @@ export default async function InvoiceDesignPage({ params }: { params: Promise<{ 
       names={{ left: "", right: "" }}
       data={invoiceData(invoice, branding)}
       backHref={`/invoices/${invoice.id}`}
+      editHref={invoice.status === "paid" ? undefined : `/invoices/${invoice.id}/edit`}
       lang={lang}
       t={t.builder}
     />

@@ -127,6 +127,18 @@ export function flatBlocks(blocks: Block[]): Block[] {
   return blocks.flatMap((b): Block[] => (b.type === "row" ? [b, ...b.columns.flatMap((c) => c.blocks)] : [b]));
 }
 
+/** How many "[write this yourself]" gaps from the ready designs are still in the text. */
+export function countBlanks(doc: Doc | null | undefined): number {
+  const texts = flatBlocks(doc?.blocks ?? []).flatMap((b) => {
+    if (b.type === "heading" || b.type === "text") return [b.text];
+    if (b.type === "list") return b.items;
+    if (b.type === "table") return b.rows.flat();
+    if (b.type === "columns") return b.cells.flatMap((c) => [c.label, c.text]);
+    return [];
+  });
+  return texts.reduce((n, s) => n + (s.match(/\[[^[\]]{3,}\]/g)?.length ?? 0), 0);
+}
+
 /** What a document is for: contracts are signed; invoices and proposals carry live data
  *  (price lines and {{fields}}). */
 export type DocKind = "contract" | "invoice" | "proposal";

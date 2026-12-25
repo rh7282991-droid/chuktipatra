@@ -159,7 +159,8 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
 
   await logActivity(supabase, user.id, clientId, "note", `Proposal drafted: ${title} · ${formatMoney(itemsTotal(items), currency)}`);
   refresh(undefined, clientId);
-  redirect(`/proposals/${data.id}/design`);
+  // Straight to the finished proposal, ready to send. The designer is one click away there.
+  redirect(`/proposals/${data.id}`);
 }
 
 /** Autosave from the proposal designer (drafts only: a sent proposal is what the client sees). */
