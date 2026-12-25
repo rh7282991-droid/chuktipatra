@@ -6,7 +6,8 @@ import { customerName, fromAll, getCustomers, requireAdmin } from "@/lib/admin";
 import { shortDate, shortMoney } from "@/lib/format";
 import { dhakaDate, todayISO } from "@/lib/invoices";
 import { addMonths, daysLeft, getPaySettings, getPlans } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 
 const t = adminText.home;
 /** A colour per package, in the order the packages stand. */

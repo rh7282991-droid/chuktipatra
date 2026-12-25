@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { adminSignOut } from "@/app/actions/auth";
 import { IconArrowLeft, IconFile, IconGrid, IconLogout, IconPhone, IconReceipt, IconUsers, IconWallet } from "@/components/icons";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 
 const t = adminText.nav;
 const items = [

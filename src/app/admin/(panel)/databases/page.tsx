@@ -2,7 +2,8 @@ import { bn } from "@/components/admin/bits";
 import { PageHeader } from "@/components/crm-ui";
 import { requireAdmin } from "@/lib/admin";
 import { copyPlans, databaseStates } from "@/lib/databases";
-import { adminText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { put } from "@/lib/plan-text";
 import { missingShardSettings } from "@/lib/shards";
 
 const t = adminText.databases;

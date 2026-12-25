@@ -5,7 +5,8 @@ import { addNote, setSubscription } from "@/app/actions/admin";
 import type { PlanState } from "@/app/actions/plan";
 import { FeatureBoxes, SaveLine } from "@/components/admin/form-bits";
 import { addMonths, type Feature } from "@/lib/plan-features";
-import { adminText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { put } from "@/lib/plan-text";
 
 const t = adminText.customers;
 

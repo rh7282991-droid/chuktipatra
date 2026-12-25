@@ -9,7 +9,8 @@ import { customerName, getCustomers, homeOfCustomer, requireAdmin } from "@/lib/
 import { shortDate, shortMoney } from "@/lib/format";
 import { dhakaDate, todayISO } from "@/lib/invoices";
 import { daysLeft, getPlans, REQUEST_COLUMNS, type PlanRequest } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 import { shards } from "@/lib/shards";
 
 const t = adminText.customers;

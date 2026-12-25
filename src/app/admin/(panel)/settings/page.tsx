@@ -2,7 +2,7 @@ import { PayForm } from "@/components/admin/pay-form";
 import { PageHeader } from "@/components/crm-ui";
 import { requireAdmin } from "@/lib/admin";
 import { getPaySettings } from "@/lib/plan";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 
 export default async function AdminSettingsPage() {
   await requireAdmin();

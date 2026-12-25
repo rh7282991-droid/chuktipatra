@@ -10,7 +10,7 @@ import { createClient, currentShard, pickShard } from "@/lib/supabase/server";
 import { GOOGLE_FLOW_COOKIE, GOOGLE_LINKING } from "@/lib/google";
 import { getDict } from "@/lib/i18n";
 import { siteUrl } from "@/lib/signing";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 import { hasPassword, MIN_PASSWORD } from "@/lib/password";
 
 /** Only same-site paths, so a crafted link can't send people elsewhere. */

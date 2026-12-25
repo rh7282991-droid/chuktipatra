@@ -8,7 +8,8 @@ import { str } from "@/lib/crm";
 import { shortDate } from "@/lib/format";
 import { isIsoDate, todayISO } from "@/lib/invoices";
 import { endOfDay, FEATURES, type PayMethod } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 import { mainDb } from "@/lib/supabase/admin";
 import type { PlanState } from "./plan";
 

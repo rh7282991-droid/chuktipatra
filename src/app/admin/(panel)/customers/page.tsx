@@ -2,10 +2,11 @@ import Link from "next/link";
 import { AccessLine, bn } from "@/components/admin/bits";
 import { Avatar, PageHeader } from "@/components/crm-ui";
 import { StagePanel } from "@/components/stage-panel";
-import { customerName, getCustomers, type Customer } from "@/lib/admin";
+import { customerName, getCustomers, requireAdmin, type Customer } from "@/lib/admin";
 import { shortMoney } from "@/lib/format";
 import { daysLeft } from "@/lib/plan";
-import { adminText, planText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText } from "@/lib/plan-text";
 
 const t = adminText.customers;
 const SHOW: Record<string, { label: string; dot?: string; has: (c: Customer) => boolean }> = {
@@ -16,6 +17,7 @@ const SHOW: Record<string, { label: string; dot?: string; has: (c: Customer) => 
 };
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ show?: string; q?: string }> }) {
+  await requireAdmin();
   const sp = await searchParams;
   const all = await getCustomers();
   const show = sp.show && Object.hasOwn(SHOW, sp.show) ? sp.show : "all";

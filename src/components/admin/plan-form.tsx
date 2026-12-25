@@ -5,7 +5,7 @@ import { savePlan } from "@/app/actions/admin";
 import type { PlanState } from "@/app/actions/plan";
 import { FeatureBoxes, SaveLine } from "@/components/admin/form-bits";
 import type { Plan } from "@/lib/plan";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 
 const t = adminText.plans;
 

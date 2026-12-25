@@ -3,7 +3,8 @@
 import type { PlanState } from "@/app/actions/plan";
 import { IconCheck } from "@/components/icons";
 import { FEATURES, type Feature } from "@/lib/plan-features";
-import { adminText as t, planText } from "@/lib/plan-text";
+import { adminText as t } from "@/lib/admin-text";
+import { planText } from "@/lib/plan-text";
 
 /** The save button with how the last save went beside it. */
 export function SaveLine({ state, pending, label = t.save }: { state: PlanState; pending: boolean; label?: string }) {

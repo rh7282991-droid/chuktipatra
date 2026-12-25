@@ -6,7 +6,8 @@ import { AuthForm } from "@/components/auth-form";
 import { LogoMark } from "@/components/logo";
 import { whoIsAdmin } from "@/lib/admin";
 import { getDict } from "@/lib/i18n";
-import { adminText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { put } from "@/lib/plan-text";
 
 export const metadata: Metadata = { title: adminText.login.title, robots: { index: false } };
 
@@ -16,7 +17,7 @@ export default async function AdminLoginPage() {
   if (admin) redirect("/admin");
   const a = adminText.login;
   return (
-    <div className="grid min-h-screen place-items-center bg-brand-900 px-4 py-10">
+    <div data-own-frame className="grid min-h-screen place-items-center bg-brand-900 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3 text-white">
           <LogoMark size={40} onDark />

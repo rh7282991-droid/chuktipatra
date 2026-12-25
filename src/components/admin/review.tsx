@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { approveRequest, rejectRequest } from "@/app/actions/admin";
 import type { PlanState } from "@/app/actions/plan";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 
 const t = adminText.payments;
 

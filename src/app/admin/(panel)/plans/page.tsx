@@ -5,7 +5,8 @@ import { IconPlus } from "@/components/icons";
 import { getCustomers, requireAdmin } from "@/lib/admin";
 import { shortMoney } from "@/lib/format";
 import { getPlans } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 
 const t = adminText.plans;
 

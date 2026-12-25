@@ -6,7 +6,7 @@ import type { PlanState } from "@/app/actions/plan";
 import { SaveLine } from "@/components/admin/form-bits";
 import { IconPlus, IconTrash } from "@/components/icons";
 import type { PayMethod } from "@/lib/plan";
-import { adminText } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
 
 const t = adminText.settings;
 const FIELDS = [

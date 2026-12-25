@@ -10,7 +10,8 @@ import { hasPending } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { daysLeft, myAccess } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 import { fromAll } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 

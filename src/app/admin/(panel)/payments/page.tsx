@@ -8,7 +8,8 @@ import { customerName, fromAll, getCustomers, requireAdmin } from "@/lib/admin";
 import { shortDate, shortMoney } from "@/lib/format";
 import { dhakaDate, todayISO } from "@/lib/invoices";
 import { addMonths, REQUEST_COLUMNS, type Access, type PlanRequest } from "@/lib/plan";
-import { adminText, planText, put } from "@/lib/plan-text";
+import { adminText } from "@/lib/admin-text";
+import { planText, put } from "@/lib/plan-text";
 
 const t = adminText.payments;
 const STATES = ["pending", "approved", "rejected"] as const;

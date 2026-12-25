@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const [{ t }, pending] = await Promise.all([getDict(), fromAll((db) => db.from("plan_requests").select("id").eq("status", "pending").limit(1000))]);
   const waiting = pending.length;
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+    <div data-own-frame className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-screen flex-col bg-brand-900 px-3 pt-5 pb-4 lg:flex">
         <Link href="/admin" aria-label={t.appName} className="mb-7 px-2.5">
           <Logo name={t.appName} size={26} onDark />
