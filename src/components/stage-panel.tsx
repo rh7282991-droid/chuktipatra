@@ -18,7 +18,7 @@ export type StageCell = {
   drop?: { over: boolean; onOver: (e: DragEvent) => void; onLeave: () => void; onDrop: (e: DragEvent) => void };
 };
 
-const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6" };
+const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 min-[73.75rem]:grid-cols-6" };
 
 /**
  * The road of a paper, draft to done, with the count and money resting at each
@@ -40,7 +40,7 @@ export function StagePanel({ label, cells }: { label: string; cells: StageCell[]
             i === 0 && cells.length % 2 ? "col-span-2 lg:col-span-1" : ""
           } ${c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"} ${
             c.drop ? `outline-2 -outline-offset-6 outline-dashed ${c.drop.over ? "outline-brand-500" : c.active ? "outline-white/40" : "outline-brand-200"}` : ""
-          } ${c.drop?.over && !c.active ? "bg-brand-100" : ""} ${cells.length === 6 ? "xl:px-5" : ""}`}
+          } ${c.drop?.over && !c.active ? "bg-brand-100" : ""} ${cells.length === 6 ? "min-[73.75rem]:px-5" : ""}`}
         >
           {c.next && <Arrow wide={cells.length === 6} />}
           <span className={`flex items-center gap-2 text-[13px] font-medium ${c.active ? "text-brand-100" : "text-slate-600"}`}>
@@ -59,11 +59,11 @@ export function StagePanel({ label, cells }: { label: string; cells: StageCell[]
 }
 
 /** Only where all the stops stand in one row. */
-function Arrow({ wide }: { wide: boolean }): ReactNode {
+export function Arrow({ wide }: { wide: boolean }): ReactNode {
   return (
     <span
       aria-hidden
-      className={`pointer-events-none absolute top-1/2 left-0 z-10 hidden size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-slate-500 ${wide ? "xl:grid" : "lg:grid"}`}
+      className={`pointer-events-none absolute top-1/2 left-0 z-10 hidden size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-slate-500 ${wide ? "min-[73.75rem]:grid" : "lg:grid"}`}
     >
       <IconArrowRight size={13} />
     </span>

@@ -15,67 +15,33 @@ export function PageHeader({
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
+      <div className={`min-w-0 ${subtitle ? "flex-1 basis-80" : ""}`}>
         {eyebrow && <p className="mb-2 text-sm text-slate-500">{eyebrow}</p>}
         <h1 className="display text-2xl leading-tight sm:text-[1.7rem]">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-pretty text-slate-600">{subtitle}</p>}
       </div>
       {action}
     </header>
   );
 }
 
-/**
- * A row of figures set like a ledger: one surface split by hairlines,
- * quiet labels above, numbers in the display serif.
- */
-export type StatAccent = "brand" | "amber" | "rose" | "sky" | "violet";
-/** Soft tinted tiles for figure icons: one hue each, never loud. */
-const ACCENTS: Record<StatAccent, string> = {
-  brand: "bg-brand-50 text-brand-700 ring-1 ring-brand-100 ring-inset",
-  amber: "bg-amber-50 text-amber-700 ring-1 ring-amber-100 ring-inset",
-  rose: "bg-seal-50 text-seal-600 ring-1 ring-seal-100 ring-inset",
-  sky: "bg-sky-50 text-sky-700 ring-1 ring-sky-100 ring-inset",
-  violet: "bg-violet-50 text-violet-700 ring-1 ring-violet-100 ring-inset",
-};
-
-export function StatStrip({
-  items,
-}: {
-  items: { label: ReactNode; value: ReactNode; hint?: ReactNode; href?: string; tone?: "alert"; icon?: ReactNode; accent?: StatAccent }[];
-}) {
+/** A row of figures set like a ledger: one surface split by hairlines, quiet labels above. */
+export function StatStrip({ items }: { items: { label: ReactNode; value: ReactNode; tone?: "alert" }[] }) {
   const cols = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-2 xl:grid-cols-4" }[items.length] ?? "sm:grid-cols-3";
   return (
     <dl className={`grid overflow-hidden rounded-xl border border-line bg-line gap-px shadow-paper ${cols}`}>
-      {items.map((s, i) => {
-        const body = (
-          <>
-            <dt className="flex items-center gap-2 text-[13px] font-medium text-slate-500">
-              {s.icon && (
-                <span className={`grid size-7 shrink-0 place-items-center rounded-lg ${ACCENTS[s.accent ?? "brand"]}`}>{s.icon}</span>
-              )}
-              {s.label}
-            </dt>
-            <dd
-              className={`mt-2.5 truncate font-display text-[1.65rem] leading-none font-bold tabular-nums ${
-                s.tone === "alert" ? "text-seal-700" : "text-ink"
-              }`}
-            >
-              {s.value}
-            </dd>
-            {s.hint && <dd className="mt-2 truncate text-xs text-slate-500">{s.hint}</dd>}
-          </>
-        );
-        return s.href ? (
-          <Link key={i} href={s.href} className="block bg-white px-5 py-4 transition-colors hover:bg-paper/70">
-            {body}
-          </Link>
-        ) : (
-          <div key={i} className="bg-white px-5 py-4">
-            {body}
-          </div>
-        );
-      })}
+      {items.map((s, i) => (
+        <div key={i} className="bg-white px-5 py-4">
+          <dt className="text-[13px] font-medium text-slate-500">{s.label}</dt>
+          <dd
+            className={`mt-2.5 truncate font-display text-[1.65rem] leading-none font-bold tabular-nums ${
+              s.tone === "alert" ? "text-seal-700" : "text-ink"
+            }`}
+          >
+            {s.value}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }

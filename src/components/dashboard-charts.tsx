@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { shortMoney } from "@/lib/format";
+import type { Currency } from "@/lib/types";
 
 export interface MonthPoint {
   /** Short month name, e.g. "Dec". */
@@ -12,139 +15,119 @@ export interface MonthPoint {
 
 export interface StatusRow {
   key: string;
+  href: string;
   label: string;
   count: number;
-  /** Shown after the count, e.g. "BDT 12,000". */
-  amount?: string;
-  /** Tailwind background class of the bar (status colour: the label carries the meaning). */
-  bar: string;
+  money: string;
+  /** Tailwind background class (status colour: the label carries the meaning). */
+  dot: string;
 }
 
-/** Rounds the axis top up to a friendly number (1, 2, 2.5, 5 × 10ⁿ). */
-function niceMax(v: number): number {
-  if (v <= 0) return 1;
-  const p = 10 ** Math.floor(Math.log10(v));
-  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
-  return 10 * p;
-}
-
-/** Income per month: one series, so one colour, with a hover tooltip on each bar. */
+/**
+ * Income per month. Every bar carries its own amount, so there is no axis to
+ * read across to; this month stands out, the months before it are quieter.
+ */
 export function IncomeChart({
   title,
   hint,
   points,
   currency,
-  locale,
   empty,
 }: {
   title: string;
   hint: string;
   points: MonthPoint[];
-  currency: string;
-  locale: string;
+  currency: Currency;
   empty: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = niceMax(Math.max(...points.map((p) => p.value)));
-  const fmt = (n: number) => `${currency} ${n.toLocaleString(locale, { maximumFractionDigits: 0 })}`;
-  const short = (n: number) => n.toLocaleString(locale, { notation: "compact", maximumFractionDigits: 1 });
+  const max = Math.max(...points.map((p) => p.value));
   const total = points.reduce((s, p) => s + p.value, 0);
-  const ticks = [max, max / 2, 0];
 
   return (
-    <section className="card">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p>
-        </div>
-        {total > 0 && <p className="text-xl font-semibold text-ink tabular-nums">{fmt(total)}</p>}
+    <section className="flex flex-col rounded-2xl border border-line bg-white p-5 shadow-paper sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-base font-semibold text-ink">{title}</h2>
+        <p className="text-[13px] text-slate-500">
+          {hint} {total > 0 && <span className="ml-1 font-display text-base font-bold text-ink tabular-nums">{shortMoney(total, currency)}</span>}
+        </p>
       </div>
 
       {total === 0 ? (
-        <p className="py-14 text-center text-sm text-slate-500">{empty}</p>
+        <p className="m-auto max-w-sm py-14 text-center text-sm leading-relaxed text-slate-500">{empty}</p>
       ) : (
-        <div className="mt-6 flex gap-3">
-          {/* Y axis */}
-          <div className="flex h-48 flex-col justify-between pb-6 text-right text-[11px] text-slate-400 tabular-nums">
-            {ticks.map((t) => (
-              <span key={t} className="-translate-y-1/2 leading-none">
-                {short(t)}
-              </span>
-            ))}
-          </div>
-          <div className="relative flex-1">
-            {/* Grid */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-42 border-b border-line">
-              <div className="h-1/2 border-t border-dashed border-slate-200" />
-              <div className="h-1/2 border-t border-dashed border-slate-200" />
-            </div>
-            <ul className="relative flex h-48 items-end gap-[2px]">
-              {points.map((p, i) => {
-                const h = (p.value / max) * 168;
-                const on = hover === i;
-                return (
-                  <li
-                    key={p.full}
-                    className="relative flex h-full flex-1 flex-col items-center justify-end"
-                    onMouseEnter={() => setHover(i)}
-                    onMouseLeave={() => setHover(null)}
-                    onFocus={() => setHover(i)}
-                    onBlur={() => setHover(null)}
-                    tabIndex={0}
-                    aria-label={`${p.full}: ${fmt(p.value)}`}
-                  >
-                    {on && (
-                      <span
-                        className="pointer-events-none absolute z-10 rounded-lg bg-ink px-2.5 py-1.5 text-center text-xs whitespace-nowrap text-white shadow-lg"
-                        style={{ bottom: Math.max(h, 2) + 32 }}
-                      >
-                        <span className="block text-[11px] text-slate-300">{p.full}</span>
-                        <span className="font-semibold tabular-nums">{fmt(p.value)}</span>
-                      </span>
-                    )}
+        <ul className="mt-5 flex min-h-60 flex-1 items-stretch gap-2 sm:gap-4">
+          {points.map((p, i) => {
+            const now = i === points.length - 1;
+            const on = hover === i;
+            const money = shortMoney(p.value, currency);
+            return (
+              <li
+                key={p.full}
+                className="group flex min-w-0 flex-1 flex-col rounded-md"
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
+                tabIndex={0}
+                aria-label={`${p.full}: ${money}`}
+              >
+                {/* Room above the tallest bar for its amount. */}
+                <div className="relative flex flex-1 items-end justify-center border-b border-line pt-7">
+                  <div className="relative flex h-full w-full items-end justify-center">
                     <span
-                      className={`w-full max-w-12 rounded-t-[4px] transition-colors ${on ? "bg-brand-700" : "bg-brand-500"}`}
-                      style={{ height: p.value > 0 ? Math.max(h, 3) : 0 }}
+                      className={`w-full max-w-16 rounded-t-[4px] transition-colors ${now ? "bg-brand-700" : on ? "bg-brand-400" : "bg-brand-200"}`}
+                      style={{ height: p.value > 0 ? `max(4px, ${(p.value / max) * 100}%)` : 0 }}
                     />
-                    <span className={`mt-2 h-4 text-[11px] leading-4 ${on ? "font-semibold text-ink" : "text-slate-500"}`}>{p.label}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+                    <span
+                      className={`pointer-events-none absolute left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap tabular-nums ${
+                        on
+                          ? "rounded-lg bg-ink px-2.5 py-1.5 text-center text-xs font-semibold text-white shadow-lg"
+                          : `text-xs ${now ? "font-bold text-ink" : `text-slate-600 ${p.value > 0 ? "hidden sm:block" : "hidden"}`}`
+                      }`}
+                      style={{ bottom: `${(p.value / max) * 100}%` }}
+                    >
+                      {on && <span className="block text-[11px] font-normal text-slate-300">{p.full}</span>}
+                      {money}
+                    </span>
+                  </div>
+                </div>
+                <span className={`mt-2 truncate text-center text-xs ${now ? "font-semibold text-ink" : "text-slate-500"}`}>{p.label}</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );
 }
 
-/** Counts by status as labelled horizontal bars (the label and number say what the colour means). */
-export function StatusChart({ title, rows, empty }: { title: string; rows: StatusRow[]; empty: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
+/** How a kind of paper is split over its states: one bar cut into shares, and a line for each that opens its list. */
+export function StatusChart({ title, rows, empty, locale }: { title: string; rows: StatusRow[]; empty: string; locale: string }) {
   const total = rows.reduce((s, r) => s + r.count, 0);
   return (
-    <section className="card">
-      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+    <section className="flex flex-1 flex-col rounded-2xl border border-line bg-white p-5 shadow-paper sm:p-6">
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       {total === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500">{empty}</p>
+        <p className="m-auto py-8 text-center text-sm text-slate-500">{empty}</p>
       ) : (
-        <ul className="mt-5 space-y-4">
-          {rows.map((r) => (
-            <li key={r.key} title={r.amount ? `${r.label}: ${r.count} · ${r.amount}` : `${r.label}: ${r.count}`}>
-              <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="font-medium text-slate-700">{r.label}</span>
-                <span className="text-slate-500 tabular-nums">
-                  <span className="font-semibold text-ink">{r.count}</span>
-                  {r.amount ? ` · ${r.amount}` : ""}
-                </span>
-              </div>
-              <div className="mt-1.5 h-2 rounded-full bg-paper-dark">
-                <div className={`h-full rounded-full ${r.bar}`} style={{ width: r.count ? `${Math.max(3, (r.count / max) * 100)}%` : 0 }} />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div aria-hidden className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+            {rows.map((r) => r.count > 0 && <span key={r.key} className={`min-w-2 ${r.dot}`} style={{ flexGrow: r.count, flexBasis: 0 }} />)}
+          </div>
+          <ul className="-mx-2 mt-3">
+            {rows.map((r) => (
+              <li key={r.key}>
+                <Link href={r.href} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-colors hover:bg-brand-50/60">
+                  <span aria-hidden className={`size-2 shrink-0 rounded-full ${r.dot}`} />
+                  <span className="font-medium text-slate-700">{r.label}</span>
+                  <span className={`font-semibold ${r.count ? "text-ink" : "text-slate-400"}`}>{r.count.toLocaleString(locale)}</span>
+                  {r.count > 0 && <span className="ml-auto text-right font-semibold text-slate-600 tabular-nums">{r.money}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
