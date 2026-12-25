@@ -8,6 +8,18 @@ export function formatMoney(amount: number, currency: Currency): string {
   })}`;
 }
 
+/** "৳8,888" / "$7.39" for lists: paisa and cents only when there are any. */
+export function shortMoney(amount: number, currency: Currency): string {
+  const n = Number(amount);
+  const digits = Number.isInteger(n) ? 0 : 2;
+  return `${currency === "USD" ? "$" : "৳"}${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** A date or timestamp for lists, on the Bangladesh calendar: "১১ ডিসে, ২০২৬". */
+export function shortDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+}
+
 /** "2027-01-15" → "15 January 2027" (no timezone shifting). */
 export function formatDate(isoDate: string): string {
   const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);

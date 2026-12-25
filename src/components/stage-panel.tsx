@@ -8,28 +8,32 @@ export type StageCell = {
   label: string;
   count: string;
   money: string;
+  /** A second, quieter figure at the end of the money line. */
+  extra?: string;
   dot?: string;
   active: boolean;
   /** Follows on from the stage before it: draws the arrow between them. */
   next?: boolean;
 };
 
+const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" };
+
 /**
- * The road of a contract, draft to signed, with the count and money resting at
- * each stop. It is also the filter: choosing a stop lists only those contracts.
+ * The road of a paper, draft to done, with the count and money resting at each
+ * stop. It is also the filter: choosing a stop lists only what rests there.
  */
-export function ContractStages({ label, cells }: { label: string; cells: StageCell[] }) {
+export function StagePanel({ label, cells }: { label: string; cells: StageCell[] }) {
   return (
-    <nav aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-paper lg:grid-cols-4">
-      {cells.map((c) => (
+    <nav aria-label={label} className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-paper ${COLS[cells.length] ?? ""}`}>
+      {cells.map((c, i) => (
         <Link
           key={c.key}
           href={c.href}
           scroll={false}
           aria-current={c.active ? "page" : undefined}
           className={`relative flex min-w-0 flex-col px-4 py-4 transition-colors focus-visible:-outline-offset-4 sm:px-6 sm:py-5 ${
-            c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"
-          }`}
+            i === 0 && cells.length % 2 ? "col-span-2 lg:col-span-1" : ""
+          } ${c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"}`}
         >
           {c.next && <Arrow />}
           <span className={`flex items-center gap-2 text-[13px] font-medium ${c.active ? "text-brand-100" : "text-slate-600"}`}>
@@ -37,7 +41,10 @@ export function ContractStages({ label, cells }: { label: string; cells: StageCe
             {c.label}
           </span>
           <span className="mt-3 font-display text-[2rem] leading-none font-bold tabular-nums">{c.count}</span>
-          <span className={`mt-3 text-sm font-semibold tabular-nums ${c.active ? "text-brand-100" : "text-slate-500"}`}>{c.money}</span>
+          <span className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold tabular-nums ${c.active ? "text-brand-100" : "text-slate-500"}`}>
+            {c.money}
+            {c.extra && <span className="text-[13px] font-medium">{c.extra}</span>}
+          </span>
         </Link>
       ))}
     </nav>

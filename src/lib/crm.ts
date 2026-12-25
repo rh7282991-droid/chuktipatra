@@ -63,6 +63,12 @@ export function formatTotals(totals: Partial<Record<Currency, number>>): string 
   return parts.length ? parts.join(" + ") : "0";
 }
 
+/** The rows' money as one line. Taka comes first, so the order is the same everywhere. */
+export function totalLine(rows: { value: number; currency: Currency }[]): string {
+  const text = formatTotals({ BDT: 0, ...sumByCurrency(rows) });
+  return text === "0" ? "৳0" : text;
+}
+
 export const BRANDING_COLUMNS = "full_name, email, business_name, phone, address, website, logo";
 
 export function emptyBranding(name = "", email = ""): Branding {

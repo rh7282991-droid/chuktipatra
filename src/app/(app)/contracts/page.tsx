@@ -1,22 +1,14 @@
 import Link from "next/link";
-import { ContractStages } from "@/components/contract-stages";
 import { CONTRACT_STAGES, ContractTable, type ContractRow } from "@/components/contract-table";
 import { EmptyState, PageHeader } from "@/components/crm-ui";
 import { IconFile, IconPlus } from "@/components/icons";
-import { formatTotals } from "@/lib/crm";
+import { StagePanel } from "@/components/stage-panel";
+import { totalLine } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
-import type { ContractStatus, Currency } from "@/lib/types";
+import type { ContractStatus } from "@/lib/types";
 
 const DOT: Record<ContractStatus, string> = { draft: "bg-slate-400", sent: "bg-amber-500", signed: "bg-brand-500" };
-
-function total(rows: ContractRow[]) {
-  // Taka first, so the order is the same in every cell.
-  const sums: Partial<Record<Currency, number>> = { BDT: 0 };
-  for (const r of rows) sums[r.currency] = (sums[r.currency] ?? 0) + Number(r.total_amount);
-  const text = formatTotals(sums);
-  return text === "0" ? "৳0" : text;
-}
 
 export default async function ContractsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { lang, t } = await getDict();
@@ -53,7 +45,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-5">
       <PageHeader title={l.title} action={newButton} />
-      <ContractStages
+      <StagePanel
         label={t.dashboard.status}
         cells={[null, ...CONTRACT_STAGES].map((s, i) => {
           const rows = s ? all.filter((c) => c.status === s) : all;
@@ -62,7 +54,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
             href: s ? `/contracts?status=${s}` : "/contracts",
             label: s ? t.status[s] : t.dashboard.recent,
             count: rows.length.toLocaleString(locale),
-            money: total(rows),
+            money: totalLine(rows.map((r) => ({ value: r.total_amount, currency: r.currency }))),
             dot: s ? DOT[s] : undefined,
             active: s === status,
             next: i > 1,
