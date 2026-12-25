@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Bengali, Noto_Serif_Bengali, Source_Serif_4 } from "next/font/google";
 import { ChromeGate } from "@/components/chrome-gate";
-import { ExtensionGuard } from "@/components/extension-guard";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getDict } from "@/lib/i18n";
@@ -55,9 +54,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={lang} className={`${inter.variable} ${bengali.variable} ${serifBengali.variable} ${serifDoc.variable}`}>
-      <head>
-        <ExtensionGuard />
-      </head>
       {/* Extensions also add their own attributes to <body>; only this element is excused. */}
       <body
         suppressHydrationWarning
