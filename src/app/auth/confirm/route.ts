@@ -2,12 +2,14 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { GOOGLE_FLOW_COOKIE, GOOGLE_LINKING } from "@/lib/google";
+import { publicOrigin } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 
 /** Target of the sign-up confirmation and password reset emails, and of "Sign in with Google". Handles both the
  *  token_hash template (recommended) and the default PKCE ?code= link. */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = publicOrigin(request.headers);
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const code = searchParams.get("code");

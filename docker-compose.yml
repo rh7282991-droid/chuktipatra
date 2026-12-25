@@ -1,0 +1,35 @@
+# VPS: the app, HTTPS, and the daily reminder run.
+# Needs a .env file next to this one (copy .env.example), then: docker compose up -d --build
+services:
+  app:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. app.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [app]
+
+  reminders:
+    image: alpine:3
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET in .env, 16 or more random characters}
+    # 04:00 UTC = 10:00 in Dhaka
+    command:
+      - sh
+      - -c
+      - |
+        echo '0 4 * * * wget -qO- --header="Authorization: Bearer $$CRON_SECRET" http://app:3000/api/cron/reminders' | crontab -
+        exec crond -f
+    depends_on: [app]
+
+volumes:
+  caddy:

@@ -34,7 +34,9 @@ Next.js 16 (App Router) + TypeScript, Supabase (Auth + Postgres), Tailwind v4, �
 
 ```
 supabase/migrations/0001_init.sql   ডাটাবেস স্কিমা + RLS
-fonts/                              PDF-এর Noto Sans ও Noto Sans Bengali ফন্ট (OFL)
+public/fonts/doc/                   পেজ আর PDF-এর ফন্ট (OFL)
+cloudflare/, wrangler.jsonc         Cloudflare Workers
+Dockerfile, docker-compose.yml      VPS
 src/
   proxy.ts                          সেশন রিফ্রেশ + লগইন ছাড়া /dashboard, /contracts বন্ধ
   app/
@@ -77,6 +79,10 @@ src/
    ```
 
    তারপর <http://localhost:3000> খুলুন।
+
+## হোস্টিং
+
+Cloudflare, VPS (Docker), সাধারণ Node সার্ভার বা Vercel: ধাপগুলো [HOSTING.md](HOSTING.md)-এ।
 
 ## LLM সেটিংস (OpenRouter)
 

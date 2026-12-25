@@ -13,18 +13,10 @@ import { googleEnabled } from "@/lib/google";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { hasPassword } from "@/lib/password";
+import { publicOrigin } from "@/lib/platform";
 import { createClient } from "@/lib/supabase/server";
 
 const TABS = ["business", "account", "claude"] as const;
-
-/** The address this page is open on, so the MCP link is right on any domain. */
-async function currentOrigin(): Promise<string> {
-  const h = await headers();
-  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000").split(",")[0].trim();
-  const local = host.startsWith("localhost") || host.startsWith("127.");
-  const proto = (h.get("x-forwarded-proto") ?? (local ? "http" : "https")).split(",")[0].trim();
-  return `${proto}://${host}`;
-}
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; google?: string }> }) {
   const { t } = await getDict();
@@ -36,13 +28,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [branding, keysRes, appsRes, picRes, googleAvailable, origin] = await Promise.all([
+  const [branding, keysRes, appsRes, picRes, googleAvailable, h] = await Promise.all([
     getBranding(supabase, user.id, user.email ?? ""),
     supabase.from("api_keys").select("id, name, prefix, created_at, last_used_at").order("created_at", { ascending: false }),
     supabase.from("oauth_tokens").select("id, client_name, created_at, last_used_at").order("created_at", { ascending: false }),
     supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle<{ avatar: string | null }>(),
     googleEnabled(),
-    currentOrigin(),
+    headers(),
   ]);
   // An empty form here could overwrite real details on save, so stop instead.
   if (picRes.error) throw new Error(picRes.error.message);
@@ -87,7 +79,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <ApiKeysPanel
                 keys={(keysRes.data ?? []) as ApiKeyRow[]}
                 apps={(appsRes.data ?? []) as ConnectedApp[]}
-                mcpUrl={`${origin}/api/mcp`}
+                mcpUrl={`${publicOrigin(h)}/api/mcp`}
                 t={t.mcp}
               />
             ),

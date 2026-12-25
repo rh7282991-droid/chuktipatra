@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { publicOrigin } from "@/lib/platform";
 
 const PROTECTED = ["/dashboard", "/contracts", "/clients", "/pipeline", "/proposals", "/tasks", "/invoices", "/settings"];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -10,8 +12,8 @@ export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl(),
+    supabaseAnonKey(),
     {
       cookies: {
         getAll() {
@@ -38,17 +40,14 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   if (!user && PROTECTED.some((p) => path.startsWith(p))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(new URL("/login", publicOrigin(request.headers)));
   }
 
   if (user && AUTH_PAGES.some((p) => path.startsWith(p))) {
     const next = request.nextUrl.searchParams.get("next");
     // Back to where they were going (e.g. an OAuth consent screen), else the dashboard.
     const target = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard";
-    return NextResponse.redirect(new URL(target, request.url));
+    return NextResponse.redirect(new URL(target, publicOrigin(request.headers)));
   }
 
   return response;

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { GOOGLE_FLOW_COOKIE, GOOGLE_LINKING } from "@/lib/google";
+import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
 import { getDict } from "@/lib/i18n";
 import { siteUrl } from "@/lib/signing";
 import { hasPassword, MIN_PASSWORD } from "@/lib/password";
@@ -171,7 +172,7 @@ export async function changePassword(_prev: AuthState, formData: FormData): Prom
 
   if (hasPassword(user)) {
     // Checked on a separate client, so this session's cookies stay as they are.
-    const check = createPlainClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    const check = createPlainClient(supabaseUrl(), supabaseAnonKey(), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { error } = await check.auth.signInWithPassword({ email: user.email!, password: String(formData.get("current") ?? "") });

@@ -4,9 +4,9 @@
  * Guards against fetching private addresses (SSRF): https only, public hosts,
  * every redirect checked, size and time limits.
  */
-import { lookup } from "node:dns/promises";
+import { lookup, resolve4, resolve6 } from "node:dns/promises";
 import { isIP } from "node:net";
-import sharp from "sharp";
+import { cloudflare } from "@/lib/platform";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_SIDE = 1400;
@@ -33,6 +33,13 @@ function privateIp(ip: string): boolean {
   );
 }
 
+async function addressesOf(host: string): Promise<string[]> {
+  if (!cloudflare()) return (await lookup(host, { all: true })).map((a) => a.address);
+  // Workers have no lookup(); ask DNS directly.
+  const found = await Promise.allSettled([resolve4(host), resolve6(host)]);
+  return found.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+}
+
 async function assertPublic(url: URL) {
   if (url.protocol !== "https:") throw new Error("only https:// image links are allowed");
   if (url.username || url.password) throw new Error("links with a user name are not allowed");
@@ -40,8 +47,8 @@ async function assertPublic(url: URL) {
   if (isIP(host) || host === "localhost" || /\.(local|internal|localhost|lan|home)$/i.test(host)) {
     throw new Error("that address is not a public website");
   }
-  const addrs = await lookup(host, { all: true });
-  if (!addrs.length || addrs.some((a) => privateIp(a.address))) throw new Error("that address is not a public website");
+  const addrs = await addressesOf(host);
+  if (!addrs.length || addrs.some(privateIp)) throw new Error("that address is not a public website");
 }
 
 /** Downloads, checks and shrinks the image. Throws a short, readable reason on failure. */
@@ -75,16 +82,39 @@ export async function imageUrlToDataUrl(raw: string): Promise<string> {
   if (buf.length > MAX_BYTES) throw new Error("the image is too large (max 8 MB)");
 
   // Re-encode: strips anything odd, fixes size, and gives the PDF a format it can draw.
-  let img = sharp(buf, { limitInputPixels: 50_000_000 }).rotate().resize(MAX_SIDE, MAX_SIDE, { fit: "inside", withoutEnlargement: true });
-  const meta = await sharp(buf).metadata();
-  const keepAlpha = Boolean(meta.hasAlpha) || type.includes("svg") || type.includes("png");
+  const { encode, keepAlpha } = await encoder(buf, type);
+  let side = MAX_SIDE;
   for (const quality of [82, 70, 58]) {
-    const out = keepAlpha
-      ? await img.png({ compressionLevel: 9, palette: quality < 82 }).toBuffer()
-      : await img.jpeg({ quality, mozjpeg: true }).toBuffer();
+    const out = await encode(side, quality);
     const dataUrl = `data:image/${keepAlpha ? "png" : "jpeg"};base64,${out.toString("base64")}`;
     if (dataUrl.length <= MAX_DATA_URL) return dataUrl;
-    img = img.resize(Math.round(MAX_SIDE * (quality / 100)), undefined, { fit: "inside", withoutEnlargement: true });
+    side = Math.round(MAX_SIDE * (quality / 100));
   }
   throw new Error("the image is too detailed to fit; try a smaller one");
+}
+
+/** sharp on a Node server; Cloudflare's own image service on Workers, where sharp cannot run. */
+async function encoder(buf: Buffer, type: string) {
+  const cf = cloudflare();
+  if (cf) {
+    const images = cf.IMAGES;
+    if (!images || type.includes("svg")) throw new Error("this kind of image is not supported; use a PNG or JPG link");
+    const keepAlpha = type.includes("png") || type.includes("gif");
+    const encode = async (side: number, quality: number) => {
+      const out = await images
+        .input(new Blob([new Uint8Array(buf)]).stream())
+        .transform({ width: side, height: side, fit: "scale-down" })
+        .output(keepAlpha ? { format: "image/png" } : { format: "image/jpeg", quality });
+      return Buffer.from(await out.response().arrayBuffer());
+    };
+    return { encode, keepAlpha };
+  }
+  const { default: sharp } = await import("sharp");
+  const meta = await sharp(buf).metadata();
+  const keepAlpha = Boolean(meta.hasAlpha) || type.includes("svg") || type.includes("png");
+  const encode = (side: number, quality: number) => {
+    const img = sharp(buf, { limitInputPixels: 50_000_000 }).rotate().resize(side, side, { fit: "inside", withoutEnlargement: true });
+    return keepAlpha ? img.png({ compressionLevel: 9, palette: quality < 82 }).toBuffer() : img.jpeg({ quality, mozjpeg: true }).toBuffer();
+  };
+  return { encode, keepAlpha };
 }

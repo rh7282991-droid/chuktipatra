@@ -5,16 +5,10 @@ import { LogoMark } from "@/components/logo";
 import { getDict } from "@/lib/i18n";
 import { getUser } from "@/lib/supabase/server";
 import { approve, deny } from "./actions";
+import { publicOrigin } from "@/lib/platform";
 import { checkRequest, FIELDS, readRequest } from "./request";
 
 export const dynamic = "force-dynamic";
-
-async function originFromHeaders() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  return `${proto.split(",")[0].trim()}://${host.split(",")[0].trim()}`;
-}
 
 /** OAuth consent: "Claude wants to connect to your account — Allow / Cancel". */
 export default async function AuthorizePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -22,7 +16,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   const { t } = await getDict();
   const o = t.oauth;
   const r = readRequest((k) => sp[k]);
-  const origin = await originFromHeaders();
+  const origin = publicOrigin(await headers());
   const checked = await checkRequest(r, origin);
 
   if (checked.kind === "fatal") {

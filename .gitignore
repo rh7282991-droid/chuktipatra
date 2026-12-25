@@ -9,3 +9,8 @@ next-env.d.ts
 # local tooling
 .claude/
 
+# Cloudflare build output
+.open-next
+.wrangler
+.dev.vars*
+cloudflare/yoga.wasm

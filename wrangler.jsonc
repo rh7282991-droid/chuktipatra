@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "chuktipatra",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Shrinks pictures (landing page photos, images Claude adds to a design).
+  "images": { "binding": "IMAGES" },
+  // Invoice reminders, once a day. 04:00 UTC = 10:00 in Dhaka.
+  "triggers": { "crons": ["0 4 * * *"] },
+  // Settings are entered in the Cloudflare dashboard; a deploy must not wipe them.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

@@ -1,8 +1,6 @@
-import path from "node:path";
-import { Document, Font, Image, Page, Text, View, type Styles } from "@react-pdf/renderer";
+import { Document, Image, Page, Text, View, type Styles } from "@react-pdf/renderer";
 import {
   BENGALI_FALLBACK,
-  DOC_FONTS,
   docFont,
   LATIN_FALLBACK,
   PAGE_WIDTH,
@@ -16,24 +14,6 @@ import { contractRef, formatDate, formatTimestamp } from "@/lib/format";
 import type { Contract, Signature } from "@/lib/types";
 
 type Style = Styles[string];
-
-// Same font files as the website (public/fonts/doc). No italic files are
-// bundled, so italic maps to the upright file instead of failing.
-const dir = path.join(process.cwd(), "public", "fonts", "doc");
-for (const f of DOC_FONTS) {
-  const r = path.join(dir, `${f.id}-400.woff`);
-  const b = path.join(dir, `${f.id}-700.woff`);
-  Font.register({
-    family: `doc-${f.id}`,
-    fonts: [
-      { src: r },
-      { src: b, fontWeight: 700 },
-      { src: r, fontStyle: "italic" },
-      { src: b, fontWeight: 700, fontStyle: "italic" },
-    ],
-  });
-}
-Font.registerHyphenationCallback((word) => [word]);
 
 /** The page is designed 794 px wide; A4 is 595 pt. */
 const K = 595 / PAGE_WIDTH;

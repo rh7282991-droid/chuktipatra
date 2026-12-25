@@ -1,7 +1,5 @@
-import path from "node:path";
 import {
   Document,
-  Font,
   Image,
   Page,
   StyleSheet,
@@ -12,45 +10,8 @@ import {
 import { toBlocks } from "@/lib/contract/blocks";
 import { contractRef, formatDate, formatMoney, formatTimestamp } from "@/lib/format";
 import { DocPdf } from "@/lib/pdf/doc-pdf";
+import { loadContractFonts, loadDocFonts } from "@/lib/pdf/fonts";
 import type { Branding, Contract, Signature } from "@/lib/types";
-
-// Fonts live in /fonts (SIL Open Font License).
-// Source Serif 4 for the agreement text, Noto Serif Bengali as fallback for
-// Bangla names; Noto Sans for small labels.
-const fontDir = path.join(process.cwd(), "fonts");
-Font.register({
-  family: "SourceSerif",
-  fonts: [
-    { src: path.join(fontDir, "SourceSerif4-Regular.woff") },
-    { src: path.join(fontDir, "SourceSerif4-SemiBold.woff"), fontWeight: 600 },
-    { src: path.join(fontDir, "SourceSerif4-Bold.woff"), fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "NotoSerifBengali",
-  fonts: [
-    { src: path.join(fontDir, "NotoSerifBengali-Regular.woff") },
-    { src: path.join(fontDir, "NotoSerifBengali-Bold.woff"), fontWeight: 700 },
-  ],
-});
-Font.register({
-  family: "NotoSans",
-  fonts: [
-    { src: path.join(fontDir, "NotoSans-Regular.woff") },
-    { src: path.join(fontDir, "NotoSans-Bold.woff"), fontWeight: 700 },
-  ],
-});
-// Bengali sans for names and Bengali text. Hind Siliguri, because the PDF
-// engine breaks Noto Sans Bengali conjuncts (ক্ত, স্প, ক্ষ ...).
-const docFontDir = path.join(process.cwd(), "public", "fonts", "doc");
-Font.register({
-  family: "NotoSansBengali",
-  fonts: [
-    { src: path.join(docFontDir, "hind-siliguri-400.woff") },
-    { src: path.join(docFontDir, "hind-siliguri-700.woff"), fontWeight: 700 },
-  ],
-});
-Font.registerHyphenationCallback((word) => [word]);
 
 const C = {
   brand: "#006a4e",
@@ -367,8 +328,9 @@ function ContractPdf({
   );
 }
 
-export function renderContractPdf(contract: Contract, signatures: Signature[], branding: Branding) {
+export async function renderContractPdf(contract: Contract, signatures: Signature[], branding: Branding) {
   if (contract.doc) {
+    await loadDocFonts(contract.doc);
     const freelancer = signatures.find((x) => x.party === "freelancer")?.signer_name || branding.full_name;
     return renderToBuffer(
       <DocPdf
@@ -380,6 +342,7 @@ export function renderContractPdf(contract: Contract, signatures: Signature[], b
       />,
     );
   }
+  await loadContractFonts();
   return renderToBuffer(<ContractPdf contract={contract} signatures={signatures} branding={branding} />);
 }
 

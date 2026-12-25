@@ -7,6 +7,7 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { publicOrigin } from "@/lib/platform";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const SCOPE = "mcp";
@@ -22,16 +23,8 @@ const CODE_RE = /^ckc_[A-Za-z0-9_-]{43}$/;
 export const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 export const randomToken = (prefix: string) => `${prefix}_${randomBytes(32).toString("base64url")}`;
 
-/** The public origin of this request (honours proxies such as Vercel). */
-export function originOf(req: Request): string {
-  const h = req.headers;
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  if (host) {
-    const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-    return `${proto.split(",")[0].trim()}://${host.split(",")[0].trim()}`;
-  }
-  return new URL(req.url).origin;
-}
+/** The public origin of this request. */
+export const originOf = (req: Request) => publicOrigin(req.headers);
 
 export const resourceUrl = (origin: string) => `${origin}/api/mcp`;
 export const resourceMetadataUrl = (origin: string) => `${origin}/.well-known/oauth-protected-resource/api/mcp`;

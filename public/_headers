@@ -1,0 +1,4 @@
+# Cloudflare serves these files without going through the app.
+/_next/static/*
+  Cache-Control: public,max-age=31536000,immutable
+  X-Content-Type-Options: nosniff

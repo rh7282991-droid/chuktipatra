@@ -1,5 +1,7 @@
 import { stableStringify, type Doc } from "@/lib/doc/model";
 import { createHash, randomBytes } from "node:crypto";
+import { configuredSiteUrl } from "@/lib/env";
+import { clientIp } from "@/lib/platform";
 import { headers } from "next/headers";
 
 /** URL-safe random token for the client link (256 bits). */
@@ -43,13 +45,7 @@ export function parseSignatureImage(value: FormDataEntryValue | null): string | 
 /** Best-effort client IP and user agent from the incoming request. */
 export async function requestFingerprint() {
   const h = await headers();
-  const forwarded = h.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    h.get("x-real-ip") ||
-    h.get("cf-connecting-ip") ||
-    null;
-  return { ip, userAgent: h.get("user-agent") };
+  return { ip: clientIp(h), userAgent: h.get("user-agent") };
 }
 
 /**
@@ -58,7 +54,7 @@ export async function requestFingerprint() {
  * deployed site: then Vercel's own production domain is used instead.
  */
 export function siteUrl(): string {
-  const env = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const env = configuredSiteUrl();
   const isLocal = !env || /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(env);
   const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
   if (isLocal && process.env.VERCEL && vercelHost) return `https://${vercelHost}`.replace(/\/$/, "");

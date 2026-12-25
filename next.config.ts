@@ -25,10 +25,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // The PDF routes read the font files from /fonts at runtime.
+  // The Dockerfile asks for a small self-contained server; other hosts use the normal build.
+  output: process.env.BUILD_STANDALONE ? "standalone" : undefined,
+  // The PDF routes read the font files at runtime.
   outputFileTracingIncludes: {
-    "/contracts/[id]/pdf": ["./fonts/**", "./public/fonts/doc/**"],
-    "/sign/[token]/pdf": ["./fonts/**", "./public/fonts/doc/**"],
+    "/contracts/[id]/pdf": ["./public/fonts/doc/**"],
+    "/sign/[token]/pdf": ["./public/fonts/doc/**"],
+    // The self-contained server also needs sharp's native library, which is easily missed.
+    ...(process.env.BUILD_STANDALONE ? { "/**": ["./node_modules/sharp/**", "./node_modules/@img/**"] } : {}),
   },
 };
 
