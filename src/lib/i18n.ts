@@ -710,7 +710,6 @@ const bn = {
 
     contracts: {
       title: "চুক্তি",
-      subtitle: "সব চুক্তি আর সেগুলোর অবস্থা।",
       draftNote: "পাঠানো বাকি",
       waiting: "সাইনের অপেক্ষায়",
       waitingDays: "{n} দিন ধরে সাইনের অপেক্ষায়",
@@ -1749,7 +1748,6 @@ const en: Dict = {
 
     contracts: {
       title: "Contracts",
-      subtitle: "All your contracts and their status.",
       draftNote: "Not sent yet",
       waiting: "Waiting for signature",
       waitingDays: "Waiting for signature, {n} days",

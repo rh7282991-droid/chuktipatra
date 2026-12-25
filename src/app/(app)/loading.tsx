@@ -6,8 +6,8 @@ export default function Loading() {
   const bar = "rounded-md bg-paper-dark animate-pulse";
   return (
     <div className="space-y-6" aria-busy="true" aria-live="polite">
-      <div className="flex items-end justify-between gap-6 border-b border-line pb-6">
-        <div className="space-y-3">
+      <div className="flex items-center justify-between gap-6">
+        <div className="space-y-2">
           <div className={`h-8 w-48 ${bar}`} />
           <div className={`h-4 w-80 max-w-full ${bar}`} />
         </div>

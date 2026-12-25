@@ -100,7 +100,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
 
       <div className="min-w-0">
-        <div className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-8 lg:px-12 lg:py-11">{children}</div>
+        <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-8 sm:px-8 lg:px-12 lg:pt-7 lg:pb-12">{children}</div>
       </div>
     </div>
   );

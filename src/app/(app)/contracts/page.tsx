@@ -41,8 +41,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
 
   if (all.length === 0) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={l.title} subtitle={l.subtitle} />
+      <div className="space-y-5">
+        <PageHeader title={l.title} />
         <div className="card p-0">
           <EmptyState icon={<IconFile />} title={t.dashboard.emptyTitle} text={t.dashboard.empty} action={newButton} />
         </div>
@@ -51,8 +51,8 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={l.title} subtitle={l.subtitle} action={newButton} />
+    <div className="space-y-5">
+      <PageHeader title={l.title} action={newButton} />
       <ContractStages
         label={t.dashboard.status}
         cells={[null, ...CONTRACT_STAGES].map((s, i) => {

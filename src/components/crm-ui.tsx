@@ -14,11 +14,11 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-6">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {eyebrow && <p className="mb-2 text-sm text-slate-500">{eyebrow}</p>}
-        <h1 className="display text-[1.75rem] leading-tight sm:text-[2rem]">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-slate-600">{subtitle}</p>}
+        <h1 className="display text-2xl leading-tight sm:text-[1.7rem]">{title}</h1>
+        {subtitle && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">{subtitle}</p>}
       </div>
       {action}
     </header>
