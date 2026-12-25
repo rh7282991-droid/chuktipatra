@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/crm";
 import { escapeHtml, sendEmail } from "@/lib/email";
 import { formatDate, formatMoney } from "@/lib/format";
 import { addDays, balance, daysBetween, invoiceRef, isPartlyPaid, received, todayISO } from "@/lib/invoices";
+import { getAccess } from "@/lib/plan";
 import { siteUrl } from "@/lib/signing";
 import type { Branding, Invoice, InvoiceReminder, ReminderKind } from "@/lib/types";
 
@@ -166,6 +167,7 @@ export async function runDueReminders(db: SupabaseClient, today = todayISO()) {
   for (const r of past ?? []) byInvoice.set(r.invoice_id, [...(byInvoice.get(r.invoice_id) ?? []), r]);
 
   const brandings = new Map<string, Branding>();
+  const allowed = new Map<string, boolean>();
   const report: { invoice: string; kind: string; result: string }[] = [];
   for (const inv of (invoices ?? []) as Invoice[]) {
     const kind = reminderStage(inv, today);
@@ -173,6 +175,10 @@ export async function runDueReminders(db: SupabaseClient, today = todayISO()) {
     const sent = (byInvoice.get(inv.id) ?? []).filter((r) => r.status !== "failed");
     if (sent.some((r) => r.kind === kind)) continue;
     if (sent.some((r) => daysBetween(r.created_at.slice(0, 10), today) < QUIET_DAYS)) continue;
+
+    // Reminders are part of some packages only.
+    if (!allowed.has(inv.owner_id)) allowed.set(inv.owner_id, (await getAccess(db, inv.owner_id)).features.includes("reminders"));
+    if (!allowed.get(inv.owner_id)) continue;
 
     if (!brandings.has(inv.owner_id)) brandings.set(inv.owner_id, await getBranding(db, inv.owner_id));
     const result = await deliverReminder(db, inv, brandings.get(inv.owner_id)!, kind, today);

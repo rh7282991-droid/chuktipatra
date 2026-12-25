@@ -8,7 +8,7 @@ import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { proposalState } from "@/lib/proposals";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { findRow } from "@/lib/supabase/admin";
 import type { Proposal } from "@/lib/types";
 
 // Keep the private link out of search engines.
@@ -20,13 +20,9 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
   // Clients are often abroad: English, like the signing page.
   const { t } = await getDict("en");
   const tp = t.proposals.public;
-  const admin = createAdminClient();
-  const { data: proposal } =
-    token.length >= 20
-      ? await admin.from("proposals").select("*").eq("share_token", token).maybeSingle<Proposal>()
-      : { data: null };
+  const hit = token.length >= 20 ? await findRow<Proposal>("proposals", "share_token", token) : null;
 
-  if (!proposal || proposal.status === "draft") {
+  if (!hit || hit.found.status === "draft") {
     return (
       <div className="page-narrow">
         <div className="card flex flex-col items-center py-14 text-center">
@@ -39,11 +35,10 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
     );
   }
 
+  const { db: admin, found: proposal } = hit;
   const [branding, contractRes, invoiceRes] = await Promise.all([
     getBranding(admin, proposal.owner_id),
-    proposal.contract_id
-      ? admin.from("contracts").select("status, share_token").eq("id", proposal.contract_id).maybeSingle()
-      : Promise.resolve({ data: null }),
+    proposal.contract_id ? admin.from("contracts").select("status, share_token").eq("id", proposal.contract_id).maybeSingle() : Promise.resolve({ data: null }),
     proposal.invoice_id ? admin.from("invoices").select("share_token").eq("id", proposal.invoice_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const contract = contractRes.data as { status: string; share_token: string | null } | null;

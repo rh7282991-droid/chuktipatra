@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { newApiKey } from "@/lib/api-keys";
 import { getDict } from "@/lib/i18n";
+import { planError } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ApiKeyState {
@@ -20,6 +21,8 @@ export async function createApiKey(_prev: ApiKeyState, formData: FormData): Prom
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: t.errors.generic };
+  const blocked = await planError("claude");
+  if (blocked) return { error: blocked };
 
   const name = String(formData.get("name") ?? "").trim().slice(0, 80) || "Claude";
   const { count } = await supabase.from("api_keys").select("id", { count: "exact", head: true });

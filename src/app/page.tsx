@@ -5,6 +5,7 @@ import waiting from "@/assets/waiting-for-payment.jpg";
 import { Process } from "@/components/process";
 import { IconCheck } from "@/components/icons";
 import { getDict } from "@/lib/i18n";
+import { getPlans } from "@/lib/plan";
 import { getUser } from "@/lib/supabase/server";
 
 const serif = "font-[family-name:var(--font-serif-bn)] font-bold";
@@ -14,6 +15,11 @@ export default async function Home() {
   if (await getUser()) redirect("/dashboard");
   const { t } = await getDict();
   const L = t.landing;
+  const saved = (await getPlans()).filter((p) => p.active);
+  // The prices the admin has set; the written ones only until the database has any.
+  const plans = saved.length
+    ? saved.map((p) => ({ id: p.id, name: p.name, who: p.tagline, price: `৳${p.price.toLocaleString("bn-BD")}`, items: p.points }))
+    : (["starter", "business"] as const).map((id) => ({ id, ...L.plans[id] }));
 
   return (
     <>
@@ -54,11 +60,7 @@ export default async function Home() {
             {L.chat.map((m, i) => (
               <li key={i} className={`flex flex-col ${m.me ? "items-end" : "items-start"}`}>
                 {m.when && <span className="mt-2 mb-1.5 self-center text-sm text-white/60">{m.when}</span>}
-                <span
-                  className={`rounded-2xl px-4 py-2.5 ${
-                    m.me ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-white text-ink"
-                  }`}
-                >
+                <span className={`rounded-2xl px-4 py-2.5 ${m.me ? "rounded-br-md bg-brand-600 text-white" : "rounded-bl-md bg-white text-ink"}`}>
                   {m.text}
                 </span>
                 {m.seen && <span className="mt-1.5 text-sm text-white/60">{m.seen}</span>}
@@ -75,12 +77,13 @@ export default async function Home() {
       <section id="pricing" className="scroll-mt-16 bg-brand-50">
         <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
           <h2 className={`${serif} text-4xl text-ink sm:text-5xl`}>{L.plans.title}</h2>
-          <div className="mt-10 grid overflow-hidden rounded-3xl md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-            {(["starter", "business"] as const).map((k) => {
-              const plan = L.plans[k];
-              const dark = k === "business";
+          <div
+            className={`mt-10 grid overflow-hidden rounded-3xl ${plans.length === 2 ? "md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : plans.length > 2 ? "md:grid-cols-2 lg:grid-cols-3" : ""}`}
+          >
+            {plans.map((plan, i) => {
+              const dark = i === plans.length - 1;
               return (
-                <div key={k} className={`flex flex-col p-7 sm:p-11 ${dark ? "bg-brand-800 text-white" : "bg-white text-ink"}`}>
+                <div key={plan.id} className={`flex flex-col p-7 sm:p-11 ${dark ? "bg-brand-800 text-white" : "bg-white text-ink"}`}>
                   <h3 className="text-2xl font-bold">{plan.name}</h3>
                   <p className={`mt-1 text-lg leading-relaxed ${dark ? "text-brand-100" : "text-slate-600"}`}>{plan.who}</p>
                   <p className="mt-7 flex items-baseline gap-3">
@@ -96,12 +99,12 @@ export default async function Home() {
                     ))}
                   </ul>
                   <Link
-                    href="/signup"
+                    href={`/signup?next=${encodeURIComponent(`/plan?plan=${plan.id}`)}`}
                     className={`mt-auto block rounded-xl py-4 text-center text-lg font-bold transition-colors ${
                       dark ? "bg-white text-brand-900 hover:bg-brand-100" : "bg-brand-700 text-white hover:bg-brand-800"
                     }`}
                   >
-                    {plan.cta}
+                    {plan.name} {L.plans.take}
                   </Link>
                 </div>
               );

@@ -2,16 +2,13 @@ import { BackLink, PageHeader } from "@/components/crm-ui";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { InvoiceForm, type PickClientRow, type PickContract } from "@/components/invoice/invoice-form";
 import { getBranding } from "@/lib/branding";
+import { Gated } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
 import { addDays, beforeCharges, todayISO } from "@/lib/invoices";
 import { createClient, getUser } from "@/lib/supabase/server";
 import type { Currency } from "@/lib/types";
 
-export default async function NewInvoicePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ contract?: string; client?: string }>;
-}) {
+export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ contract?: string; client?: string }> }) {
   const { t, lang } = await getDict();
   const sp = await searchParams;
   const supabase = await createClient();
@@ -25,12 +22,7 @@ export default async function NewInvoicePage({
     supabase.from("invoices").select("contract_id, total, discount, vat_percent").not("contract_id", "is", null),
     supabase.from("clients").select("id, name, email").order("name"),
     supabase.from("invoices").select("payment_info").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase
-      .from("contract_templates")
-      .select("id, name, doc, created_at")
-      .eq("kind", "invoice")
-      .order("created_at", { ascending: false })
-      .limit(50),
+    supabase.from("contract_templates").select("id, name, doc, created_at").eq("kind", "invoice").order("created_at", { ascending: false }).limit(50),
     supabase.from("invoices").select("number").order("number", { ascending: false }).limit(1).maybeSingle<{ number: number }>(),
     getBranding(supabase, user?.id ?? "", user?.email ?? ""),
   ]);
@@ -50,6 +42,7 @@ export default async function NewInvoicePage({
     <div className="space-y-5">
       <BackLink href="/invoices">{t.invoices.title}</BackLink>
       <PageHeader title={t.invoices.newInvoice} />
+      <Gated need={sp.contract ? "any" : "job"}>
         <InvoiceForm
           t={t.invoices}
           tStart={t.builder.start}
@@ -64,6 +57,7 @@ export default async function NewInvoicePage({
           branding={branding}
           number={(numberRes.data?.number ?? 0) + 1}
         />
+      </Gated>
     </div>
   );
 }

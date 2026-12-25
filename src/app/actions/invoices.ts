@@ -8,6 +8,7 @@ import { getDict } from "@/lib/i18n";
 import { balance, cleanCharges, cleanItems, invoiceRef, isIsoDate, todayISO } from "@/lib/invoices";
 import { getBranding } from "@/lib/branding";
 import { deliverReminder } from "@/lib/reminders";
+import { planError } from "@/lib/plan";
 import { insertInvoice } from "@/lib/invoices-store";
 import { createClient } from "@/lib/supabase/server";
 import { buildInvoiceTemplate, isInvoiceTemplateId } from "@/lib/doc/invoice-templates";
@@ -119,6 +120,9 @@ async function savePayment(
 export async function createInvoice(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
+  // An invoice for a contract belongs to a job that is already counted.
+  const blocked = await planError(str(formData, "contract_id", 40) ? "any" : "job");
+  if (blocked) return { error: blocked };
   const read = readInvoiceFields(formData, t);
   if (!read.fields) return { error: read.error };
   const { fields } = read;
@@ -329,6 +333,8 @@ export async function sendReminderNow(id: string, _prev: ReminderState): Promise
   const { t } = await getDict();
   const r = t.invoices.reminders;
   const { supabase, user } = await requireUser();
+  const blocked = await planError("reminders");
+  if (blocked) return { error: blocked };
   const { data: inv } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle<Invoice>();
   if (!inv || inv.status !== "unpaid") return { error: t.errors.generic };
   if (!inv.client_email.trim()) return { error: r.noEmail };

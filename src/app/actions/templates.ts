@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { DocKind } from "@/lib/doc/model";
 import { parseDoc } from "@/lib/doc/schema";
 import { getDict } from "@/lib/i18n";
+import { planError } from "@/lib/plan";
 
 const MAX_TEMPLATES = 50;
 
@@ -66,6 +67,8 @@ export async function saveAsTemplate(
       return { error: t.errors.generic };
     }
   } else {
+    const blocked = await planError("templates");
+    if (blocked) return { error: blocked };
     const { count } = await supabase
       .from("contract_templates")
       .select("id", { count: "exact", head: true })

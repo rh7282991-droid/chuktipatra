@@ -14,7 +14,7 @@ export interface SettingsTab {
 }
 
 /**
- * The three parts of the settings, each showing what is saved in it. Every
+ * The parts of the settings, each showing what is saved in it. Every
  * panel stays mounted, so typing in one isn't lost by looking at another. The
  * open one is kept in the address.
  */
@@ -42,7 +42,7 @@ export function SettingsTabs({ initial, tabs, label }: { initial: string; label:
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-paper"
+        className="grid auto-cols-fr grid-flow-col gap-px overflow-hidden rounded-2xl border border-line bg-line shadow-paper"
       >
         {tabs.map((x) => {
           const on = open === x.key;
@@ -63,7 +63,10 @@ export function SettingsTabs({ initial, tabs, label }: { initial: string; label:
                 on ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"
               }`}
             >
-              <span aria-hidden className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-white text-sm font-bold text-brand-800 ring-1 ring-line sm:size-12">
+              <span
+                aria-hidden
+                className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-white text-sm font-bold text-brand-800 ring-1 ring-line sm:size-12"
+              >
                 {x.face}
               </span>
               <span className="max-w-full min-w-0">

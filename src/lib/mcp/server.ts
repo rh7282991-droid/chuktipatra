@@ -15,7 +15,6 @@ import { insertInvoice } from "@/lib/invoices-store";
 import { designGuide } from "@/lib/mcp/design-guide";
 import { blockInput, buildDoc, docToInput, pageInput, type BlockInput, type PageInput } from "@/lib/mcp/doc-input";
 import { siteUrl } from "@/lib/signing";
-import { createAdminClient } from "@/lib/supabase/admin";
 import type { Contract, Invoice, Proposal } from "@/lib/types";
 
 const INSTRUCTIONS = `Chuktipatra is a business app for Bangladeshi freelancers. These tools create and design contracts, proposals and invoices in the signed-in freelancer's account.
@@ -54,10 +53,10 @@ function links(kind: DocKind, id: string) {
 }
 const dateLabel = () => new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** A fresh MCP server whose tools act for one account (the key's or token's owner). */
-export function createChuktipatraServer(ownerId: string) {
+/** A fresh MCP server whose tools act for one account (the key's or token's owner).
+ *  `db` bypasses RLS: every query below filters by owner_id. */
+export function createChuktipatraServer(ownerId: string, db: SupabaseClient) {
   const server = new McpServer({ name: "chuktipatra", version: "2.0.0" }, { instructions: INSTRUCTIONS });
-  const db: SupabaseClient = createAdminClient(); // bypasses RLS: every query below filters by owner_id
 
   /** client_id, or client_name (+ email) for a new/reused client. */
   async function resolveClient(args: {
@@ -190,7 +189,7 @@ export function createChuktipatraServer(ownerId: string) {
     "get_contract",
     {
       title: "Get a contract",
-      description: "Returns one contract with its design (page + blocks, images as \"keep\"). Edit these blocks and pass them to update_contract_design.",
+      description: 'Returns one contract with its design (page + blocks, images as "keep"). Edit these blocks and pass them to update_contract_design.',
       inputSchema: { contract_id: z.string().uuid() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -220,13 +219,16 @@ export function createChuktipatraServer(ownerId: string) {
         "email reused). Design it yourself with page + blocks (read get_design_guide first) — or, only if asked for a template, give a " +
         "template id. Returns the designer link — share it with the freelancer.",
       inputSchema: {
-        title: z.string().min(1).max(200).describe("Contract name shown in the app, e.g. \"Logo design agreement\""),
+        title: z.string().min(1).max(200).describe('Contract name shown in the app, e.g. "Logo design agreement"'),
         client_id: z.string().uuid().optional(),
         client_name: z.string().max(200).optional(),
         client_email: z.string().email().max(320).optional(),
         amount: z.number().min(0).max(1e12).optional().describe("Total value for the dashboard (also write it in the contract)"),
         currency: z.enum(["BDT", "USD"]).optional().describe("Default BDT"),
-        template: z.enum(TEMPLATES.map((m) => m.id) as [string, ...string[]]).optional().describe("Only when the freelancer asks for a template"),
+        template: z
+          .enum(TEMPLATES.map((m) => m.id) as [string, ...string[]])
+          .optional()
+          .describe("Only when the freelancer asks for a template"),
         ...designArgs,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -267,7 +269,7 @@ export function createChuktipatraServer(ownerId: string) {
     {
       title: "Change a draft contract's design",
       description:
-        "Replaces the whole design of a draft contract with the blocks you send (get_contract first, keep ids and \"keep\" images). " +
+        'Replaces the whole design of a draft contract with the blocks you send (get_contract first, keep ids and "keep" images). ' +
         "Sent or signed contracts are locked.",
       inputSchema: {
         contract_id: z.string().uuid(),
@@ -343,7 +345,8 @@ export function createChuktipatraServer(ownerId: string) {
     "get_proposal",
     {
       title: "Get a proposal",
-      description: "Returns one proposal: its price lines, advance, validity and design (page + blocks). Edit the blocks and pass them to update_proposal_design.",
+      description:
+        "Returns one proposal: its price lines, advance, validity and design (page + blocks). Edit the blocks and pass them to update_proposal_design.",
       inputSchema: { proposal_id: z.string().uuid() },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -377,7 +380,7 @@ export function createChuktipatraServer(ownerId: string) {
         "asked for a template, give a template id. Optionally attach a contract template the client signs after accepting. " +
         "Returns the designer link.",
       inputSchema: {
-        title: z.string().min(1).max(200).describe("Project name, e.g. \"New website for Nova Studio\""),
+        title: z.string().min(1).max(200).describe('Project name, e.g. "New website for Nova Studio"'),
         client_id: z.string().uuid().optional(),
         client_name: z.string().max(200).optional(),
         client_email: z.string().email().max(320).optional(),
@@ -389,7 +392,10 @@ export function createChuktipatraServer(ownerId: string) {
           .enum(["none", ...TEMPLATES.map((m) => m.id)] as [string, ...string[]])
           .optional()
           .describe("Agreement the client signs after accepting (a contract template id), default none"),
-        template: z.enum(PROPOSAL_TEMPLATES.map((m) => m.id) as [string, ...string[]]).optional().describe("Only when the freelancer asks for a template"),
+        template: z
+          .enum(PROPOSAL_TEMPLATES.map((m) => m.id) as [string, ...string[]])
+          .optional()
+          .describe("Only when the freelancer asks for a template"),
         ...designArgs,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -474,7 +480,7 @@ export function createChuktipatraServer(ownerId: string) {
     "update_proposal_design",
     {
       title: "Change a draft proposal's design",
-      description: "Replaces the whole design of a draft proposal (get_proposal first, keep ids and \"keep\" images). Sent proposals are locked.",
+      description: 'Replaces the whole design of a draft proposal (get_proposal first, keep ids and "keep" images). Sent proposals are locked.',
       inputSchema: { proposal_id: z.string().uuid(), page: pageInput, blocks: z.array(blockInput).min(1).max(400) },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
@@ -573,7 +579,7 @@ export function createChuktipatraServer(ownerId: string) {
         "Design it yourself with page + blocks (read get_design_guide first; use {{fields}}) — or, only if asked for a template, give a " +
         "template id. Returns the designer link. The freelancer sends it from the app.",
       inputSchema: {
-        title: z.string().min(1).max(200).describe("What the invoice is for, e.g. \"Website — advance\""),
+        title: z.string().min(1).max(200).describe('What the invoice is for, e.g. "Website — advance"'),
         client_id: z.string().uuid().optional(),
         client_name: z.string().max(200).optional(),
         client_email: z.string().email().max(320).optional(),
@@ -586,7 +592,10 @@ export function createChuktipatraServer(ownerId: string) {
         due_date: z.string().optional().describe("YYYY-MM-DD, default 15 days after issue_date"),
         payment_info: z.string().max(2000).optional().describe("How to pay (bank, bKash, Payoneer…), only what the freelancer gave you"),
         notes: z.string().max(2000).optional(),
-        template: z.enum(INVOICE_TEMPLATES.map((m) => m.id) as [string, ...string[]]).optional().describe("Only when the freelancer asks for a template"),
+        template: z
+          .enum(INVOICE_TEMPLATES.map((m) => m.id) as [string, ...string[]])
+          .optional()
+          .describe("Only when the freelancer asks for a template"),
         ...designArgs,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -603,7 +612,12 @@ export function createChuktipatraServer(ownerId: string) {
       let contractId: string | null = null;
       let fromContract: { client_id: string | null; client_name: string; client_email: string } | null = null;
       if (args.contract_id) {
-        const { data: c } = await db.from("contracts").select("id, client_id, client_name, client_email").eq("id", args.contract_id).eq("owner_id", ownerId).maybeSingle();
+        const { data: c } = await db
+          .from("contracts")
+          .select("id, client_id, client_name, client_email")
+          .eq("id", args.contract_id)
+          .eq("owner_id", ownerId)
+          .maybeSingle();
         if (!c) return fail("No contract with that id in this account.");
         contractId = c.id;
         fromContract = c;
@@ -637,8 +651,20 @@ export function createChuktipatraServer(ownerId: string) {
         notes: args.notes?.trim() ?? "",
       });
       if (!created) return fail("Could not save the invoice.");
-      await logActivity(db, ownerId, client.clientId, "payment", `Invoice created with Claude: ${invoiceRef(created.number)} · ${args.title.trim()} · ${formatMoney(total, currency)}`);
-      return json({ id: created.id, number: invoiceRef(created.number), total: formatMoney(total, currency), due_date: dueDate, ...links("invoice", created.id) });
+      await logActivity(
+        db,
+        ownerId,
+        client.clientId,
+        "payment",
+        `Invoice created with Claude: ${invoiceRef(created.number)} · ${args.title.trim()} · ${formatMoney(total, currency)}`,
+      );
+      return json({
+        id: created.id,
+        number: invoiceRef(created.number),
+        total: formatMoney(total, currency),
+        due_date: dueDate,
+        ...links("invoice", created.id),
+      });
     },
   );
 
@@ -646,7 +672,7 @@ export function createChuktipatraServer(ownerId: string) {
     "update_invoice_design",
     {
       title: "Change an invoice's design",
-      description: "Replaces the whole design of an invoice (get_invoice first, keep ids and \"keep\" images). Paid invoices are locked.",
+      description: 'Replaces the whole design of an invoice (get_invoice first, keep ids and "keep" images). Paid invoices are locked.',
       inputSchema: { invoice_id: z.string().uuid(), page: pageInput, blocks: z.array(blockInput).min(1).max(400) },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },

@@ -17,6 +17,7 @@ import { isIsoDate, todayISO } from "@/lib/invoices";
 import { fillContract } from "@/lib/contract/fill";
 import { TEMPLATE_VERSION } from "@/lib/contract/template";
 import { parseContractForm } from "@/lib/contract/validation";
+import { planError } from "@/lib/plan";
 import { parseSignatureImage } from "@/lib/signing";
 import type { Contract } from "@/lib/types";
 
@@ -39,6 +40,8 @@ async function requireUser() {
 export async function createContract(_prev: FormState, formData: FormData): Promise<FormState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
+  const blocked = await planError("job");
+  if (blocked) return { error: blocked };
 
   const parsed = parseContractForm(formData);
   if (!parsed.success) {
@@ -117,6 +120,8 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
 export async function createDesignedContract(_prev: FormState, formData: FormData): Promise<FormState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
+  const blocked = await planError("job");
+  if (blocked) return { error: blocked };
 
   const title = String(formData.get("project_name") ?? "").trim().slice(0, 200);
   let clientName = String(formData.get("client_name") ?? "").trim().slice(0, 200);

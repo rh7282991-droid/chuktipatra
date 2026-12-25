@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     if (f.redirect_uri && f.redirect_uri !== code.redirect_uri) return oauthError("invalid_grant", "redirect_uri does not match.");
     if (!pkceMatches(f.code_verifier, code.code_challenge)) return oauthError("invalid_grant", "PKCE verification failed.");
     try {
-      return oauthJson(await issueTokens({ ownerId: code.owner_id, clientId, clientName: code.client_name, scope: code.scope }));
+      return oauthJson(await issueTokens(code.db, { ownerId: code.owner_id, clientId, clientName: code.client_name, scope: code.scope }));
     } catch {
       return oauthError("server_error", "Could not issue tokens.", 500);
     }

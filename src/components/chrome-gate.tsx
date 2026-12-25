@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 
 /** Routes of the signed-in workspace: they bring their own sidebar, so the site header/footer stay out. */
-const APP_ROUTES = ["/dashboard", "/clients", "/pipeline", "/proposals", "/contracts", "/invoices", "/tasks", "/settings"];
+const APP_ROUTES = ["/dashboard", "/clients", "/pipeline", "/proposals", "/contracts", "/invoices", "/tasks", "/settings", "/plan", "/admin"];
 
 export function isWorkspacePath(path: string) {
   // The full-screen designers keep the slim site header (their toolbar sits under it).

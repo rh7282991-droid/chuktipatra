@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBranding } from "@/lib/branding";
+import { syncSoon } from "@/lib/connections";
 import { signAndSendContract } from "@/lib/contract-send";
 import { insertDesignedContract } from "@/lib/contracts-store";
 import { findOrCreateClient, logActivity, str } from "@/lib/crm";
@@ -14,10 +15,11 @@ import { buildTemplate, isTemplateId } from "@/lib/doc/templates";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { cleanItems, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
+import { planError } from "@/lib/plan";
 import { createAdvanceInvoice } from "@/lib/proposal-flow";
 import { proposalState } from "@/lib/proposals";
 import { newShareToken, parseSignatureImage, requestFingerprint } from "@/lib/signing";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { findRow } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Contract, Currency, InvoiceItem, Proposal } from "@/lib/types";
 
@@ -52,6 +54,8 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
   const { t } = await getDict();
   const f = t.proposals.form;
   const { supabase, user } = await requireUser();
+  const blocked = await planError("job");
+  if (blocked) return { error: blocked };
 
   let items: InvoiceItem[];
   try {
@@ -252,10 +256,8 @@ export interface RespondState {
 }
 
 async function openProposal(token: string) {
-  const admin = createAdminClient();
-  if (token.length < 20) return { admin, p: null };
-  const { data: p } = await admin.from("proposals").select("*").eq("share_token", token).maybeSingle<Proposal>();
-  return { admin, p };
+  const hit = token.length < 20 ? null : await findRow<Proposal>("proposals", "share_token", token);
+  return hit && { admin: hit.db, p: hit.found };
 }
 
 /** The client accepts from the public link (no account). */
@@ -265,8 +267,9 @@ export async function acceptProposal(token: string, _prev: RespondState, formDat
   const name = str(formData, "responder_name", 200);
   if (!name || formData.get("agree") !== "on") return { error: t.errors.nameRequired };
 
-  const { admin, p } = await openProposal(token);
-  if (!p) return { error: tp.notFound };
+  const open = await openProposal(token);
+  if (!open) return { error: tp.notFound };
+  const { admin, p } = open;
   const state = proposalState(p);
   if (state === "expired") return { error: tp.expired };
   if (state !== "sent") return { error: tp.alreadyAnswered };
@@ -279,6 +282,7 @@ export async function acceptProposal(token: string, _prev: RespondState, formDat
     .eq("status", "sent")
     .select("id");
   if (!updated?.length) return { error: tp.alreadyAnswered };
+  syncSoon(admin, p.owner_id);
 
   await logActivity(admin, p.owner_id, p.client_id, "note", `Proposal accepted by ${name}: ${p.title}`);
   if (p.client_id) await admin.from("clients").update({ status: "active" }).eq("id", p.client_id).eq("status", "lead");
@@ -298,8 +302,9 @@ export async function acceptProposal(token: string, _prev: RespondState, formDat
 export async function declineProposal(token: string, _prev: RespondState, formData: FormData): Promise<RespondState> {
   const { t } = await getDict("en");
   const tp = t.proposals.public;
-  const { admin, p } = await openProposal(token);
-  if (!p) return { error: tp.notFound };
+  const open = await openProposal(token);
+  if (!open) return { error: tp.notFound };
+  const { admin, p } = open;
   if (p.status !== "sent") return { error: tp.alreadyAnswered };
 
   const reason = str(formData, "reason", 2000);
@@ -311,6 +316,7 @@ export async function declineProposal(token: string, _prev: RespondState, formDa
     .eq("status", "sent")
     .select("id");
   if (!updated?.length) return { error: tp.alreadyAnswered };
+  syncSoon(admin, p.owner_id);
 
   await logActivity(admin, p.owner_id, p.client_id, "note", `Proposal declined: ${p.title}${reason ? ` — "${reason}"` : ""}`);
   revalidatePath(`/proposals/${p.id}`);

@@ -5,9 +5,15 @@ import { initials } from "@/components/crm-ui";
 import { IconLogout } from "@/components/icons";
 import { Logo } from "@/components/logo";
 import { MobileMenu } from "@/components/mobile-menu";
+import { PlanBanner, PlanCard } from "@/components/plan/gate";
+import { hasPending } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
-import { createClient } from "@/lib/supabase/server";
+import { daysLeft, myAccess } from "@/lib/plan";
+import { adminText, planText, put } from "@/lib/plan-text";
+import { fromAll } from "@/lib/admin";
+import { syncSoon } from "@/lib/connections";
+import { createClient, getUser, myAdminDb } from "@/lib/supabase/server";
 
 type Me = { full_name: string | null; business_name: string | null; email: string | null };
 
@@ -15,16 +21,14 @@ type Me = { full_name: string | null; business_name: string | null; email: strin
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { t } = await getDict();
   const supabase = await createClient();
-  const [{ count }, { count: overdue }, { data: me }, { data: pic }] = await Promise.all([
+  const [{ count }, { count: overdue }, { data: me }, { data: pic }, access, waiting] = await Promise.all([
     supabase.from("tasks").select("id", { count: "exact", head: true }).eq("done", false),
-    supabase
-      .from("invoices")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "unpaid")
-      .lt("due_date", todayISO()),
+    supabase.from("invoices").select("id", { count: "exact", head: true }).eq("status", "unpaid").lt("due_date", todayISO()),
     supabase.from("profiles").select("full_name, business_name, email").maybeSingle<Me>(),
     // Separate, so a missing column (before migration 0012) never hides the name.
     supabase.from("profiles").select("avatar").maybeSingle<{ avatar: string | null }>(),
+    myAccess(),
+    hasPending(),
   ]);
 
   const labels: NavLabels = {
@@ -42,6 +46,57 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const counts = { openTasks: count ?? 0, overdue: overdue ?? 0 };
   const name = me?.full_name?.trim() || me?.email || "";
   const sub = me?.business_name?.trim() || me?.email || "";
+
+  // The package: a card in the menu, and a line above the page when something needs doing.
+  const pt = planText;
+  const bn = (n: number) => n.toLocaleString("bn-BD");
+  const left = daysLeft(access.ends_at);
+  const full = access.limit !== null && access.used >= access.limit;
+  const banner = access.admin
+    ? null
+    : waiting
+      ? { ...pt.waiting, tone: "info" as const }
+      : access.state !== "active"
+        ? { ...pt.blocked[access.state], tone: "warn" as const }
+        : full
+          ? { ...pt.blocked.limit, tone: "warn" as const }
+          : left !== null && left <= 5
+            ? { title: left === 0 ? pt.ending.today : put(pt.ending.title, { n: bn(left) }), text: pt.ending.text, tone: "warn" as const }
+            : null;
+  const toCheck = access.admin ? (await fromAll((db) => db.from("plan_requests").select("id").eq("status", "pending").limit(1000))).length : 0;
+
+  // Whatever the last action changed goes on to their own Supabase or CRM.
+  const user = await getUser();
+  if (user && !access.off && access.features.includes("connect")) syncSoon(await myAdminDb(), user.id);
+
+  const planCard = access.off ? null : access.admin ? (
+    <Link
+      href="/admin"
+      className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-brand-900 px-3.5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
+    >
+      {adminText.home.title}
+      {toCheck > 0 && (
+        <span className="min-w-6 rounded-full bg-amber-300 px-1.5 text-center text-xs leading-6 font-bold text-amber-950 tabular-nums">{bn(toCheck)}</span>
+      )}
+    </Link>
+  ) : (
+    <PlanCard
+      name={access.plan ?? pt.none}
+      line={
+        access.state === "none"
+          ? pt.see
+          : access.state !== "active"
+            ? pt.state[access.state]
+            : left === null
+              ? pt.state.active
+              : left === 0
+                ? pt.lastDay
+                : put(pt.daysLeft, { n: bn(left) })
+      }
+      used={access.used}
+      limit={access.state === "active" ? access.limit : null}
+    />
+  );
 
   const account = (
     <div className="mt-3 border-t border-line pt-3">
@@ -80,6 +135,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <SideNav labels={labels} {...counts} />
 
+        {planCard}
         {account}
       </aside>
 
@@ -90,12 +146,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <MobileMenu labels={{ menu: t.nav.menu, close: t.nav.closeMenu }} heading={<Logo name={t.appName} size={24} />} alert={counts.overdue > 0}>
           <SideNav labels={labels} {...counts} />
+          {planCard}
           {account}
         </MobileMenu>
       </div>
 
       <div className="min-w-0">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-8 sm:px-8 lg:px-12 lg:pt-7 lg:pb-12">{children}</div>
+        <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-8 sm:px-8 lg:px-12 lg:pt-7 lg:pb-12">
+          {banner && <PlanBanner title={banner.title} text={banner.text} tone={banner.tone} />}
+          {children}
+        </div>
       </div>
     </div>
   );

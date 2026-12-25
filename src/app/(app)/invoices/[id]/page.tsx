@@ -16,6 +16,7 @@ import { getBranding } from "@/lib/branding";
 import { formatDate, formatMoney, shortDate } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { balance, daysBetween, invoiceRef, invoiceState, isPartlyPaid, todayISO } from "@/lib/invoices";
+import { blockedBy, myAccess } from "@/lib/plan";
 import { nextReminderDate } from "@/lib/reminders";
 import { siteUrl } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
@@ -166,7 +167,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             t={td}
           />
           <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={td} />
-          {state !== "paid" && (
+          {state !== "paid" && !blockedBy(await myAccess(), "reminders") && (
             <InvoiceReminders
               id={invoice.id}
               autoRemind={invoice.auto_remind}

@@ -19,7 +19,7 @@ export type StageCell = {
   drop?: { over: boolean; onOver: (e: DragEvent) => void; onLeave: () => void; onDrop: (e: DragEvent) => void };
 };
 
-const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 min-[73.75rem]:grid-cols-6" };
+const COLS: Record<number, string> = { 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 min-[73.75rem]:grid-cols-6" };
 
 /**
  * The road of a paper, draft to done, with the count and money resting at each

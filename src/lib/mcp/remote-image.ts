@@ -40,8 +40,8 @@ async function addressesOf(host: string): Promise<string[]> {
   return found.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
 }
 
-async function assertPublic(url: URL) {
-  if (url.protocol !== "https:") throw new Error("only https:// image links are allowed");
+export async function assertPublic(url: URL) {
+  if (url.protocol !== "https:") throw new Error("only https:// links are allowed");
   if (url.username || url.password) throw new Error("links with a user name are not allowed");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host) || host === "localhost" || /\.(local|internal|localhost|lan|home)$/i.test(host)) {

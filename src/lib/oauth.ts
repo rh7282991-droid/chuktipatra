@@ -8,7 +8,9 @@
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { publicOrigin } from "@/lib/platform";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { firstFound, mainDb } from "@/lib/supabase/admin";
+import { myAdminDb } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const SCOPE = "mcp";
 export const ACCESS_TTL_S = 60 * 60; // 1 hour
@@ -69,8 +71,7 @@ export function oauthJson(body: unknown, status = 200, extra: Record<string, str
     },
   });
 }
-export const oauthError = (error: string, description: string, status = 400) =>
-  oauthJson({ error, error_description: description }, status);
+export const oauthError = (error: string, description: string, status = 400) => oauthJson({ error, error_description: description }, status);
 export const preflight = () => oauthJson(null, 204);
 
 /* ------------------------------------------------------------------ clients */
@@ -128,8 +129,7 @@ async function fetchMetadataClient(id: string): Promise<OAuthClient | null> {
 export async function findClient(id: string): Promise<OAuthClient | null> {
   if (!id || id.length > 2000) return null;
   if (isMetadataUrl(id)) return fetchMetadataClient(id);
-  const admin = createAdminClient();
-  const { data } = await admin.from("oauth_clients").select("id, name, redirect_uris").eq("id", id).maybeSingle();
+  const { data } = await mainDb().from("oauth_clients").select("id, name, redirect_uris").eq("id", id).maybeSingle();
   return data ? { id: data.id as string, name: data.name as string, redirectUris: data.redirect_uris as string[] } : null;
 }
 
@@ -144,6 +144,7 @@ export function pkceMatches(verifier: string, challenge: string): boolean {
 
 /* ------------------------------------------------------------------- codes */
 
+/** For the signed-in user, in their own project. */
 export async function createCode(input: {
   clientId: string;
   clientName: string;
@@ -154,7 +155,7 @@ export async function createCode(input: {
   resource: string;
 }): Promise<string> {
   const code = randomToken("ckc");
-  const admin = createAdminClient();
+  const admin = await myAdminDb();
   const { error } = await admin.from("oauth_codes").insert({
     code_hash: sha256(code),
     client_id: input.clientId,
@@ -168,31 +169,37 @@ export async function createCode(input: {
   });
   if (error) throw new Error(error.message);
   // Old codes are useless; tidy them now and then.
-  if (Math.random() < 0.1) await admin.from("oauth_codes").delete().lt("expires_at", new Date(Date.now() - 86_400_000).toISOString());
+  if (Math.random() < 0.1)
+    await admin
+      .from("oauth_codes")
+      .delete()
+      .lt("expires_at", new Date(Date.now() - 86_400_000).toISOString());
   return code;
 }
 
 /** Marks the code used and returns it, once. */
 export async function redeemCode(code: string) {
   if (!CODE_RE.test(code)) return null;
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from("oauth_codes")
-    .update({ used_at: new Date().toISOString() })
-    .eq("code_hash", sha256(code))
-    .is("used_at", null)
-    .gt("expires_at", new Date().toISOString())
-    .select("client_id, client_name, owner_id, redirect_uri, code_challenge, scope, resource")
-    .maybeSingle();
-  return data as {
-    client_id: string;
-    client_name: string;
-    owner_id: string;
-    redirect_uri: string;
-    code_challenge: string;
-    scope: string;
-    resource: string;
-  } | null;
+  const hit = await firstFound(async (db) => {
+    const { data } = await db
+      .from("oauth_codes")
+      .update({ used_at: new Date().toISOString() })
+      .eq("code_hash", sha256(code))
+      .is("used_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .select("client_id, client_name, owner_id, redirect_uri, code_challenge, scope, resource")
+      .maybeSingle<{
+        client_id: string;
+        client_name: string;
+        owner_id: string;
+        redirect_uri: string;
+        code_challenge: string;
+        scope: string;
+        resource: string;
+      }>();
+    return data;
+  });
+  return hit && { ...hit.found, db: hit.db };
 }
 
 /* ------------------------------------------------------------------ tokens */
@@ -221,10 +228,9 @@ const tokenResponse = (access: string, refresh: string, scope: string) => ({
   scope: scope || SCOPE,
 });
 
-export async function issueTokens(input: { ownerId: string; clientId: string; clientName: string; scope: string }) {
+export async function issueTokens(db: SupabaseClient, input: { ownerId: string; clientId: string; clientName: string; scope: string }) {
   const { access, refresh, row } = tokenPair();
-  const admin = createAdminClient();
-  const { error } = await admin.from("oauth_tokens").insert({
+  const { error } = await db.from("oauth_tokens").insert({
     owner_id: input.ownerId,
     client_id: input.clientId,
     client_name: input.clientName,
@@ -238,32 +244,37 @@ export async function issueTokens(input: { ownerId: string; clientId: string; cl
 /** Swaps a refresh token for a new pair (the old one stops working). */
 export async function rotateRefresh(refresh: string, clientId: string) {
   if (!REFRESH_RE.test(refresh)) return null;
-  const admin = createAdminClient();
   const next = tokenPair();
-  const { data } = await admin
-    .from("oauth_tokens")
-    .update(next.row)
-    .eq("refresh_hash", sha256(refresh))
-    .eq("client_id", clientId)
-    .gt("refresh_expires_at", new Date().toISOString())
-    .select("scope")
-    .maybeSingle();
-  return data ? tokenResponse(next.access, next.refresh, data.scope as string) : null;
+  const hit = await firstFound(async (db) => {
+    const { data } = await db
+      .from("oauth_tokens")
+      .update(next.row)
+      .eq("refresh_hash", sha256(refresh))
+      .eq("client_id", clientId)
+      .gt("refresh_expires_at", new Date().toISOString())
+      .select("scope")
+      .maybeSingle<{ scope: string }>();
+    return data;
+  });
+  return hit && tokenResponse(next.access, next.refresh, hit.found.scope);
 }
 
 /** Owner of a live access token, else null. */
-export async function ownerFromAccessToken(token: string): Promise<string | null> {
+export async function ownerFromAccessToken(token: string): Promise<{ db: SupabaseClient; ownerId: string } | null> {
   if (!ACCESS_RE.test(token)) return null;
-  const admin = createAdminClient();
-  const { data } = await admin
-    .from("oauth_tokens")
-    .select("id, owner_id, last_used_at")
-    .eq("access_hash", sha256(token))
-    .gt("access_expires_at", new Date().toISOString())
-    .maybeSingle();
-  if (!data) return null;
+  const hit = await firstFound(async (db) => {
+    const { data } = await db
+      .from("oauth_tokens")
+      .select("id, owner_id, last_used_at")
+      .eq("access_hash", sha256(token))
+      .gt("access_expires_at", new Date().toISOString())
+      .maybeSingle<{ id: string; owner_id: string; last_used_at: string | null }>();
+    return data;
+  });
+  if (!hit) return null;
+  const { db, found: data } = hit;
   if (!data.last_used_at || Date.now() - Date.parse(data.last_used_at) > 60_000) {
-    await admin.from("oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
+    await db.from("oauth_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
   }
-  return data.owner_id as string;
+  return { db, ownerId: data.owner_id };
 }

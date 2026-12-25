@@ -1,5 +1,5 @@
 import { oauthError, oauthJson, preflight, randomToken, validRedirectUri } from "@/lib/oauth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { mainDb } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 
   const name = typeof body.client_name === "string" && body.client_name.trim() ? body.client_name.trim().slice(0, 200) : "MCP client";
   const id = randomToken("ckcl");
-  const { error } = await createAdminClient().from("oauth_clients").insert({ id, name, redirect_uris: uris });
+  const { error } = await mainDb().from("oauth_clients").insert({ id, name, redirect_uris: uris });
   if (error) return oauthError("server_error", "Could not save the client.", 500);
 
   return oauthJson(

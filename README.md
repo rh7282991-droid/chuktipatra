@@ -30,6 +30,16 @@ Next.js 16 (App Router) + TypeScript, Supabase (Auth + Postgres), Tailwind v4, �
 ক্লায়েন্টের কোনো অ্যাকাউন্ট নেই, তাই সাইন পেজ সার্ভারে service-role key দিয়ে `share_token` মিলিয়ে চুক্তি খোঁজে;
 ব্রাউজার কখনো সরাসরি টেবিল ছোঁয় না। ড্রাফট কখনো লিংকে দেখা যায় না।
 
+## প্যাকেজ ও অ্যাডমিন (`supabase/migrations/0015_plans.sql`)
+
+- কাস্টমার `/plan` পেজে টাকা পাঠিয়ে ট্রানজেকশন আইডি আর স্ক্রিনশট দেন। অ্যাডমিন `/admin`-এ মিলিয়ে অ্যাপ্রুভ করলে প্যাকেজ চালু হয়।
+- কে কী করতে পারবে তার নিয়ম এক জায়গায়: ডাটাবেসের `plan_access()`। অ্যাপ সেটা দেখায়, trigger সেটা আটকায়।
+- প্রথম অ্যাডমিন (একবার, SQL Editor-এ, নিজের ইমেইল দিয়ে):
+
+  ```sql
+  insert into public.admins (user_id) select id from auth.users where email = 'YOU@EXAMPLE.COM';
+  ```
+
 ## ফোল্ডার স্ট্রাকচার
 
 ```
@@ -65,7 +75,7 @@ src/
 ## সেটআপ
 
 1. [supabase.com](https://supabase.com)-এ একটা প্রজেক্ট খুলুন।
-2. SQL Editor-এ `supabase/migrations/0001_init.sql` চালান।
+2. SQL Editor-এ `supabase/migrations/`-এর সব ফাইল নম্বর ধরে একে একে চালান।
 3. Authentication → URL Configuration-এ Site URL দিন (যেমন `http://localhost:3000`) এবং
    Redirect URLs-এ `http://localhost:3000/auth/confirm` যোগ করুন।
    - লোকাল টেস্টে দ্রুত চাইলে Authentication → Providers → Email-এ "Confirm email" বন্ধ রাখতে পারেন।

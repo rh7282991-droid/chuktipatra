@@ -8,7 +8,6 @@ import { StatusSteps } from "@/components/status-badge";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { getSharedContract } from "@/lib/shared-contract";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 // Keep the private link out of search engines.
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -31,20 +30,13 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
       </div>
     );
   }
-  const { contract, freelancerName, branding } = shared;
+  const { db: admin, contract, freelancerName, branding } = shared;
   const business = brandName(branding);
 
   // Came from a proposal: once signed, point the client to the advance invoice.
   let invoiceUrl: string | null = null;
   if (contract.status === "signed") {
-    const admin = createAdminClient();
-    const { data: p } = await admin
-      .from("proposals")
-      .select("invoice_id")
-      .eq("contract_id", contract.id)
-      .not("invoice_id", "is", null)
-      .limit(1)
-      .maybeSingle();
+    const { data: p } = await admin.from("proposals").select("invoice_id").eq("contract_id", contract.id).not("invoice_id", "is", null).limit(1).maybeSingle();
     if (p?.invoice_id) {
       const { data: inv } = await admin.from("invoices").select("share_token").eq("id", p.invoice_id).maybeSingle();
       if (inv) invoiceUrl = `/i/${inv.share_token}`;
@@ -61,16 +53,12 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
             <div>
               <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{t.sign.from}</p>
               <p className="text-lg font-bold">{business}</p>
-              {business !== freelancerName && freelancerName && (
-                <p className="text-sm text-slate-500">{freelancerName}</p>
-              )}
+              {business !== freelancerName && freelancerName && <p className="text-sm text-slate-500">{freelancerName}</p>}
             </div>
           </div>
           <div className="sm:text-right">
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{contract.project_name}</p>
-            <p className="font-display text-2xl font-bold text-brand-800">
-              {formatMoney(contract.total_amount, contract.currency)}
-            </p>
+            <p className="font-display text-2xl font-bold text-brand-800">{formatMoney(contract.total_amount, contract.currency)}</p>
           </div>
         </div>
         <div className="border-t border-slate-100 pt-4">
@@ -85,11 +73,7 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
 
       {contract.doc ? (
         <div className="paper-fit">
-          <DocView
-            doc={contract.doc}
-            signatures={shared.signatures}
-            names={{ left: freelancerName || branding.full_name, right: contract.client_name }}
-          />
+          <DocView doc={contract.doc} signatures={shared.signatures} names={{ left: freelancerName || branding.full_name, right: contract.client_name }} />
         </div>
       ) : (
         <AgreementDocument contract={contract} branding={branding} signatures={shared.signatures} />

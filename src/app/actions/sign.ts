@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { syncSoon } from "@/lib/connections";
 import { logActivity } from "@/lib/crm";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { findRow } from "@/lib/supabase/admin";
 import { getDict } from "@/lib/i18n";
 import { hashContent, signableContent, parseSignatureImage, requestFingerprint } from "@/lib/signing";
 import { createAdvanceInvoice } from "@/lib/proposal-flow";
@@ -27,14 +28,9 @@ export async function signAsClient(
   const signatureImage = parseSignatureImage(formData.get("signature_image"));
   if (!signatureImage) return { error: t.capture.needImage };
 
-  const admin = createAdminClient();
-  const { data: contract } = await admin
-    .from("contracts")
-    .select("*")
-    .eq("share_token", token)
-    .maybeSingle<Contract>();
-
-  if (!contract) return { error: t.sign.notFound };
+  const hit = await findRow<Contract>("contracts", "share_token", token);
+  if (!hit) return { error: t.sign.notFound };
+  const { db: admin, found: contract } = hit;
   if (contract.status === "signed") return { error: t.sign.already };
   if (contract.status !== "sent") return { error: t.sign.notFound };
 
@@ -102,6 +98,7 @@ export async function signAsClient(
     revalidatePath("/invoices");
   }
 
+  syncSoon(admin, contract.owner_id);
   revalidatePath(`/sign/${token}`);
   revalidatePath(`/contracts/${contract.id}`);
   revalidatePath("/dashboard");

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ACTIVITY_KINDS, CLIENT_STATUSES, DEAL_STAGES, logActivity, parseLogo, str } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
+import { planError } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
 import { buildFlow, type Flow, type FlowRows } from "@/lib/task-flow";
 import type { ActivityKind, ClientStatus, DealStage } from "@/lib/types";
@@ -42,6 +43,8 @@ function clientFields(formData: FormData) {
 export async function createClientRecord(_prev: CrmState, formData: FormData): Promise<CrmState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
+  const blocked = await planError("any");
+  if (blocked) return { error: blocked };
   const fields = clientFields(formData);
   if (!fields.name) return { error: t.errors.required };
 

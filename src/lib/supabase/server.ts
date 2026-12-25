@@ -1,34 +1,50 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
+import { SHARD_COOKIE, shardFor, shards, type Shard } from "@/lib/shards";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/** The project this browser's account is in. */
+export async function currentShard(): Promise<Shard> {
+  return shardFor((await cookies()).get(SHARD_COOKIE)?.value);
+}
+
+/** Before logging in or signing up: from here on this browser uses that project. Server actions and routes only. */
+export async function pickShard(shard: Shard) {
+  if (shards().length < 2) return;
+  (await cookies()).set(SHARD_COOKIE, String(shard.n), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 400 * 86_400,
+  });
+}
+
+/** Service-role client of the signed-in user's project. */
+export const myAdminDb = async () => createAdminClient(await currentShard());
 
 /** Supabase client for Server Components, Server Actions and Route Handlers.
  *  Acts as the signed-in user, so Row Level Security applies. */
-export async function createClient() {
+export async function createClient(shard?: Shard) {
   const cookieStore = await cookies();
+  const { url, anonKey } = shard ?? (await currentShard());
 
-  return createServerClient(
-    supabaseUrl(),
-    supabaseAnonKey(),
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          } catch {
-            // Called from a Server Component: cookies are read-only there.
-            // The proxy refreshes the session, so this is safe to ignore.
-          }
-        },
+  return createServerClient(url, anonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+        } catch {
+          // Called from a Server Component: cookies are read-only there.
+          // The proxy refreshes the session, so this is safe to ignore.
+        }
       },
     },
-  );
+  });
 }
 
 /**

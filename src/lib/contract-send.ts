@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logActivity } from "@/lib/crm";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { myAdminDb } from "@/lib/supabase/server";
 import { hashContent, newShareToken, requestFingerprint, signableContent } from "@/lib/signing";
 import type { Contract } from "@/lib/types";
 
@@ -16,7 +16,7 @@ export async function signAndSendContract(
   signatureImage: string,
 ): Promise<string | null> {
   const { ip, userAgent } = await requestFingerprint();
-  const admin = createAdminClient();
+  const admin = await myAdminDb();
 
   const { error: sigError } = await admin.from("signatures").upsert(
     {

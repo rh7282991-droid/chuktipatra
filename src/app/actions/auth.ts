@@ -4,9 +4,9 @@ import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { newAccountShard, shardOfEmail } from "@/lib/databases";
+import { createClient, currentShard, pickShard } from "@/lib/supabase/server";
 import { GOOGLE_FLOW_COOKIE, GOOGLE_LINKING } from "@/lib/google";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
 import { getDict } from "@/lib/i18n";
 import { siteUrl } from "@/lib/signing";
 import { hasPassword, MIN_PASSWORD } from "@/lib/password";
@@ -17,6 +17,12 @@ function safeNext(v: FormDataEntryValue | null): string {
   return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") ? s : "/dashboard";
 }
 
+/** The project this email logs in to; the browser's own when nobody has it, so the answer stays the usual one. */
+async function loginShard(email: string) {
+  const found = await shardOfEmail(email);
+  return found && found !== "unknown" ? found : currentShard();
+}
+
 export interface AuthState {
   error?: string;
   message?: string;
@@ -24,12 +30,15 @@ export interface AuthState {
 
 export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const { t } = await getDict();
-  const supabase = await createClient();
+  const email = String(formData.get("email") ?? "").trim();
+  const shard = await loginShard(email);
+  const supabase = await createClient(shard);
   const { error } = await supabase.auth.signInWithPassword({
-    email: String(formData.get("email") ?? "").trim(),
+    email,
     password: String(formData.get("password") ?? ""),
   });
   if (error) return { error: t.auth.invalid };
+  await pickShard(shard);
 
   revalidatePath("/", "layout");
   redirect(safeNext(formData.get("next")));
@@ -45,7 +54,11 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     return { error: t.auth.passwordHint };
   }
 
-  const supabase = await createClient();
+  // Someone who already has an account must not get a second one elsewhere.
+  const known = await shardOfEmail(email);
+  if (known === "unknown") return { error: t.errors.generic };
+  const shard = known ?? (await newAccountShard());
+  const supabase = await createClient(shard);
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -55,6 +68,7 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     },
   });
   if (error) return { error: error.message };
+  await pickShard(shard);
 
   // Email confirmation off in Supabase → we already have a session.
   if (data.session) {
@@ -69,12 +83,15 @@ export async function requestPasswordReset(_prev: AuthState, formData: FormData)
   const { t } = await getDict();
   const email = String(formData.get("email") ?? "").trim();
   if (!email) return { error: t.errors.invalidForm };
-  const supabase = await createClient();
+  const shard = await loginShard(email);
+  const supabase = await createClient(shard);
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${siteUrl()}/auth/confirm` });
   if (error) {
     console.error(error);
     return { error: error.status === 429 ? t.auth.resetTooMany : t.errors.generic };
   }
+  // The emailed link comes back to /auth/confirm, which needs to know the project.
+  await pickShard(shard);
   return { message: t.auth.resetSent };
 }
 
@@ -172,7 +189,8 @@ export async function changePassword(_prev: AuthState, formData: FormData): Prom
 
   if (hasPassword(user)) {
     // Checked on a separate client, so this session's cookies stay as they are.
-    const check = createPlainClient(supabaseUrl(), supabaseAnonKey(), {
+    const { url, anonKey } = await currentShard();
+    const check = createPlainClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { error } = await check.auth.signInWithPassword({ email: user.email!, password: String(formData.get("current") ?? "") });
