@@ -37,6 +37,16 @@
   --color-ink: #141518;
   --color-line: #e6e6e9;
 
+  /* Sticky notes on the tasks page. */
+  --color-note-yellow: #ffdf4d;
+  --color-note-pink: #ff9cc0;
+  --color-note-sky: #7dcbff;
+  --color-note-orange: #ffb155;
+  --color-note-mint: #74e0b2;
+  --color-note-violet: #bfa8ff;
+  --color-note-coral: #ff9a86;
+  --color-note-lime: #c9ea62;
+
   /* Kept deliberately flat: surfaces read as paper on a desk, not floating cards. */
   --shadow-paper: 0 1px 2px rgb(23 33 29 / 0.04);
   --shadow-lift: 0 2px 4px rgb(23 33 29 / 0.06), 0 20px 40px -18px rgb(10 61 48 / 0.35);
@@ -114,6 +124,29 @@
 }
 @utility pill {
   @apply inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800;
+}
+
+/*
+ * A sticky note, coloured by its background. Glued along the top, lit from the
+ * upper left, with the bottom right corner curling off the board: the curve
+ * catches light, and the shadow behind it (note-lift) falls further away.
+ */
+@utility note-sheet {
+  border-radius: 3px 3px 3.5rem 3px / 3px 3px 0.8rem 3px;
+  background-image:
+    linear-gradient(to bottom, rgb(20 21 24 / 0.09), rgb(20 21 24 / 0.03) 1.4rem, transparent 1.9rem),
+    radial-gradient(9rem 5rem at 100% 100%, rgb(255 255 255 / 0.5), transparent 70%),
+    linear-gradient(150deg, rgb(255 255 255 / 0.34), transparent 45%, rgb(20 21 24 / 0.06));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 1px 2px rgb(23 33 29 / 0.14),
+    0 10px 18px -8px rgb(23 33 29 / 0.28);
+}
+@utility note-lift {
+  background: rgb(23 33 29 / 0.42);
+  filter: blur(7px);
+  transform: skewX(6deg) rotate(3deg);
+  transform-origin: right bottom;
 }
 
 /* Fine dotted background for hero areas. */

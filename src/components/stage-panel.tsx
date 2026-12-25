@@ -7,7 +7,8 @@ export type StageCell = {
   href: string;
   label: string;
   count: string;
-  money: string;
+  /** Left out where the stops hold no money. */
+  money?: string;
   /** A second, quieter figure at the end of the money line. */
   extra?: string;
   dot?: string;
@@ -48,10 +49,12 @@ export function StagePanel({ label, cells }: { label: string; cells: StageCell[]
             {c.label}
           </span>
           <span className="mt-3 font-display text-[2rem] leading-none font-bold tabular-nums">{c.count}</span>
-          <span className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold tabular-nums ${c.active ? "text-brand-100" : "text-slate-500"}`}>
-            {c.money}
-            {c.extra && <span className="text-[13px] font-medium">{c.extra}</span>}
-          </span>
+          {c.money !== undefined && (
+            <span className={`mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-sm font-semibold tabular-nums ${c.active ? "text-brand-100" : "text-slate-500"}`}>
+              {c.money}
+              {c.extra && <span className="text-[13px] font-medium">{c.extra}</span>}
+            </span>
+          )}
         </Link>
       ))}
     </nav>
