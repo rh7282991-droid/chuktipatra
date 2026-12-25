@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { IconArrowRight } from "@/components/icons";
 
 export type StageCell = {
@@ -14,9 +14,11 @@ export type StageCell = {
   active: boolean;
   /** Follows on from the stage before it: draws the arrow between them. */
   next?: boolean;
+  /** Set while a row is being dragged: this stop takes it, and it is held over it. */
+  drop?: { over: boolean; onOver: (e: DragEvent) => void; onLeave: () => void; onDrop: (e: DragEvent) => void };
 };
 
-const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" };
+const COLS: Record<number, string> = { 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "sm:grid-cols-3 xl:grid-cols-6" };
 
 /**
  * The road of a paper, draft to done, with the count and money resting at each
@@ -31,11 +33,16 @@ export function StagePanel({ label, cells }: { label: string; cells: StageCell[]
           href={c.href}
           scroll={false}
           aria-current={c.active ? "page" : undefined}
+          onDragOver={c.drop?.onOver}
+          onDragLeave={c.drop?.onLeave}
+          onDrop={c.drop?.onDrop}
           className={`relative flex min-w-0 flex-col px-4 py-4 transition-colors focus-visible:-outline-offset-4 sm:px-6 sm:py-5 ${
             i === 0 && cells.length % 2 ? "col-span-2 lg:col-span-1" : ""
-          } ${c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"}`}
+          } ${c.active ? "bg-brand-800 text-white focus-visible:outline-white" : "bg-white text-ink hover:bg-brand-50/60"} ${
+            c.drop ? `outline-2 -outline-offset-6 outline-dashed ${c.drop.over ? "outline-brand-500" : c.active ? "outline-white/40" : "outline-brand-200"}` : ""
+          } ${c.drop?.over && !c.active ? "bg-brand-100" : ""} ${cells.length === 6 ? "xl:px-5" : ""}`}
         >
-          {c.next && <Arrow />}
+          {c.next && <Arrow wide={cells.length === 6} />}
           <span className={`flex items-center gap-2 text-[13px] font-medium ${c.active ? "text-brand-100" : "text-slate-600"}`}>
             {c.dot && <span aria-hidden className={`size-2 shrink-0 rounded-full ${c.dot} ${c.active ? "ring-2 ring-white/40" : ""}`} />}
             {c.label}
@@ -51,11 +58,12 @@ export function StagePanel({ label, cells }: { label: string; cells: StageCell[]
   );
 }
 
-function Arrow(): ReactNode {
+/** Only where all the stops stand in one row. */
+function Arrow({ wide }: { wide: boolean }): ReactNode {
   return (
     <span
       aria-hidden
-      className="absolute top-1/2 left-0 z-10 hidden size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-slate-500 lg:grid"
+      className={`pointer-events-none absolute top-1/2 left-0 z-10 hidden size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-white text-slate-500 ${wide ? "xl:grid" : "lg:grid"}`}
     >
       <IconArrowRight size={13} />
     </span>

@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useCallback, useOptimistic, useState, useTransition } from "react";
 import { deleteDeal, moveDeal } from "@/app/actions/crm";
-import { stageTone } from "@/components/crm-ui";
-import { IconCalendar, IconTrash } from "@/components/icons";
-import { formatMoney } from "@/lib/format";
+import { EmptyState, PageHeader, stageTone } from "@/components/crm-ui";
+import { DealForm } from "@/components/deal-form";
+import { DocList, Steps, TONE as TONES, type Tone } from "@/components/doc-list";
+import { IconPlus, IconTrash, IconTrend } from "@/components/icons";
+import { StagePanel } from "@/components/stage-panel";
+import { DEAL_STAGES, totalLine } from "@/lib/crm";
+import { shortMoney } from "@/lib/format";
 import type { Dict } from "@/lib/i18n";
+import { daysBetween } from "@/lib/invoices";
 import type { Currency, DealStage } from "@/lib/types";
 
 export interface BoardDeal {
@@ -19,136 +24,217 @@ export interface BoardDeal {
   client: { id: string; name: string } | null;
 }
 
-const STAGES: DealStage[] = ["lead", "proposal", "negotiation", "won", "lost"];
+const TONE: Record<DealStage, Tone> = { lead: "lead", proposal: "offer", negotiation: "wait", won: "done", lost: "closed" };
+/** How far along the road a stage is. A lost deal went the whole way too, only without a yes. */
+const REACHED: Record<DealStage, number> = { lead: 1, proposal: 2, negotiation: 3, won: 3, lost: 3 };
+const isOpen = (d: BoardDeal) => d.stage !== "won" && d.stage !== "lost";
 
-export function PipelineBoard({ deals, t, locale }: { deals: BoardDeal[]; t: Dict["crm"]; locale: string }) {
+/**
+ * Deals on their way from first talk to a yes. The stages on top hold the count
+ * and money, filter the list, and take a deal that is dropped on them.
+ */
+export function PipelineBoard({
+  deals,
+  clients,
+  stage,
+  t,
+  locale,
+  today,
+}: {
+  deals: BoardDeal[];
+  clients: { id: string; name: string }[];
+  /** The stage being looked at; null for every deal still open. */
+  stage: DealStage | null;
+  t: Dict["crm"];
+  locale: string;
+  today: string;
+}) {
+  const p = t.pipeline;
   const [, start] = useTransition();
   const [optimistic, apply] = useOptimistic(
     deals,
     (state: BoardDeal[], a: { id: string; stage?: DealStage; remove?: boolean }) =>
       a.remove ? state.filter((d) => d.id !== a.id) : state.map((d) => (d.id === a.id ? { ...d, stage: a.stage! } : d)),
   );
+  const [adding, setAdding] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<DealStage | null>(null);
+  const closeForm = useCallback(() => setAdding(false), []);
 
-  const move = (id: string, stage: DealStage) =>
+  const move = (id: string, to: DealStage) =>
     start(async () => {
-      apply({ id, stage });
-      await moveDeal(id, stage);
+      apply({ id, stage: to });
+      await moveDeal(id, to);
     });
-  const remove = (id: string) =>
+  const remove = (id: string) => {
+    if (!window.confirm(p.confirmDelete)) return;
     start(async () => {
       apply({ id, remove: true });
       await deleteDeal(id);
     });
-
-  const dateFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
-  const total = (list: BoardDeal[]) => {
-    const sums: Partial<Record<Currency, number>> = {};
-    for (const d of list) sums[d.currency] = (sums[d.currency] ?? 0) + Number(d.value);
-    return (Object.entries(sums) as [Currency, number][])
-      .map(([cur, v]) => `${cur === "USD" ? "$" : "৳"}${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`)
-      .join(" + ");
+  };
+  const endDrag = () => {
+    setDragId(null);
+    setOver(null);
   };
 
-  return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">
-      <div className="grid min-w-[1100px] grid-cols-5 gap-4">
-        {STAGES.map((stage) => {
-          const list = optimistic.filter((d) => d.stage === stage);
-          return (
-            <section
-              key={stage}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setOver(stage);
-              }}
-              onDragLeave={() => setOver((s) => (s === stage ? null : s))}
-              onDrop={(e) => {
-                e.preventDefault();
-                setOver(null);
-                const id = e.dataTransfer.getData("text/plain");
-                const deal = optimistic.find((d) => d.id === id);
-                if (deal && deal.stage !== stage) move(id, stage);
-              }}
-              className={`flex min-h-80 flex-col rounded-2xl border-2 p-3 transition ${
-                over === stage ? "border-brand-400 bg-brand-50/60" : "border-transparent bg-paper-dark/70"
-              }`}
-            >
-              <header className="mb-3 px-1">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-sm font-bold">
-                    <span className={`size-2.5 rounded-full ${stageTone[stage].dot}`} />
-                    {t.stages[stage]}
-                  </h2>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-500">
-                    {list.length.toLocaleString(locale)}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-slate-500">{list.length ? total(list) : " "}</p>
-              </header>
+  const at = (s: DealStage | null) => optimistic.filter((d) => (s ? d.stage === s : isOpen(d)));
+  const rows = at(stage);
 
-              <ul className="flex flex-1 flex-col gap-2.5">
-                {list.length === 0 && (
-                  <li className="grid flex-1 place-items-center rounded-xl border border-dashed border-slate-300 py-8 text-xs text-slate-400">
-                    {t.pipeline.empty}
-                  </li>
-                )}
-                {list.map((d) => (
-                  <li
-                    key={d.id}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData("text/plain", d.id);
-                      e.dataTransfer.effectAllowed = "move";
-                    }}
-                    className="group cursor-grab rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-brand-300 hover:shadow-md active:cursor-grabbing"
-                  >
-                    <div className={`mb-2 h-1 w-8 rounded-full ${stageTone[d.stage].bar}`} />
-                    <p className="text-sm leading-snug font-semibold">{d.title}</p>
-                    {d.client && (
-                      <Link href={`/clients/${d.client.id}`} className="mt-0.5 block truncate text-xs text-slate-500 hover:text-brand-700">
-                        {d.client.name}
-                      </Link>
-                    )}
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <span className="font-display text-base font-bold">{formatMoney(d.value, d.currency)}</span>
-                      {d.expected_close && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                          <IconCalendar size={12} />
-                          {dateFmt.format(new Date(d.expected_close))}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2.5">
-                      <select
-                        value={d.stage}
-                        onChange={(e) => move(d.id, e.target.value as DealStage)}
-                        aria-label={t.pipeline.moveTo}
-                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-paper px-2 py-1 text-xs font-semibold"
-                      >
-                        {STAGES.map((s) => (
-                          <option key={s} value={s}>
-                            {t.stages[s]}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => remove(d.id)}
-                        className="grid size-7 place-items-center rounded-lg text-slate-300 transition hover:bg-seal-50 hover:text-seal-600"
-                        aria-label={t.pipeline.deleteDeal}
-                        title={t.pipeline.deleteDeal}
-                      >
-                        <IconTrash size={14} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+  /** Time left until the day the freelancer hopes to close it. Settled deals have none. */
+  const note = (d: BoardDeal): { note?: string; noteTone?: Tone } => {
+    if (!isOpen(d)) return {};
+    if (!d.expected_close) return { note: p.noDate };
+    const days = daysBetween(today, d.expected_close);
+    if (days === 0) return { note: p.today, noteTone: "wait" };
+    const text = (days > 0 ? p.left : p.late).replace("{n}", Math.abs(days).toLocaleString(locale));
+    return { note: text, noteTone: days < 0 ? "late" : undefined };
+  };
+
+  const newButton = (
+    <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} className="btn-primary">
+      <IconPlus size={16} className={`transition-transform ${adding ? "rotate-45" : ""}`} />
+      {p.newDeal}
+    </button>
+  );
+  const form = adding && (
+    <div className="card p-5 sm:p-6">
+      {clients.length === 0 ? (
+        <p className="text-sm text-slate-600">
+          {p.needClient}{" "}
+          <Link href="/clients/new" className="font-semibold text-brand-700 hover:underline">
+            {t.clients.newClient} →
+          </Link>
+        </p>
+      ) : (
+        <div className="max-w-2xl">
+          <DealForm t={t} clients={clients} onDone={closeForm} />
+        </div>
+      )}
     </div>
+  );
+
+  if (optimistic.length === 0) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title={p.title} action={adding ? newButton : undefined} />
+        {form || (
+          <div className="card p-0">
+            <EmptyState icon={<IconTrend />} text={p.emptyAll} action={newButton} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title={p.title} action={newButton} />
+      {form}
+      <StagePanel
+        label={p.moveTo}
+        cells={[null, ...DEAL_STAGES].map((s, i) => ({
+          key: s ?? "open",
+          href: s ? `/pipeline?stage=${s}` : "/pipeline",
+          label: s ? t.stages[s] : p.open,
+          count: at(s).length.toLocaleString(locale),
+          money: totalLine(at(s)),
+          dot: s ? stageTone[s].dot : undefined,
+          active: s === stage,
+          // A deal is won or lost, so no arrow leads from one to the other.
+          next: i > 1 && s !== "lost",
+          drop:
+            s && dragId && optimistic.find((d) => d.id === dragId)?.stage !== s
+              ? {
+                  over: over === s,
+                  onOver: (e) => {
+                    e.preventDefault();
+                    setOver(s);
+                  },
+                  onLeave: () => setOver((v) => (v === s ? null : v)),
+                  onDrop: (e) => {
+                    e.preventDefault();
+                    move(dragId, s);
+                    endDrag();
+                  },
+                }
+              : undefined,
+        }))}
+      />
+      {rows.length === 0 ? (
+        <div className="card p-0">
+          <EmptyState icon={<IconTrend />} text={p.none[stage ?? "open"]} />
+        </div>
+      ) : (
+        <DocList
+          rows={rows.map((d) => ({
+            id: d.id,
+            title: d.title,
+            client: d.client ?? undefined,
+            sheet: <DayLeaf date={d.expected_close} tone={TONE[d.stage]} locale={locale} />,
+            bars: <Steps at={REACHED[d.stage]} tone={TONE[d.stage]} />,
+            tone: TONE[d.stage],
+            status: (
+              <select
+                value={d.stage}
+                onChange={(e) => move(d.id, e.target.value as DealStage)}
+                aria-label={`${p.moveTo}: ${d.title}`}
+                className="cursor-pointer rounded-lg border border-line bg-white py-1 pr-1 pl-2 text-[13px] font-semibold transition-colors hover:border-slate-300"
+              >
+                {DEAL_STAGES.map((s) => (
+                  <option key={s} value={s} className="text-ink">
+                    {t.stages[s]}
+                  </option>
+                ))}
+              </select>
+            ),
+            ...note(d),
+            money: shortMoney(d.value, d.currency),
+            action: (
+              <button
+                type="button"
+                onClick={() => remove(d.id)}
+                aria-label={`${p.deleteDeal}: ${d.title}`}
+                title={p.deleteDeal}
+                className="grid size-9 place-items-center rounded-full text-slate-400 transition-colors hover:bg-seal-50 hover:text-seal-600"
+              >
+                <IconTrash size={16} />
+              </button>
+            ),
+            drag: {
+              active: dragId === d.id,
+              onStart: (e) => {
+                e.dataTransfer.setData("text/plain", d.id);
+                e.dataTransfer.effectAllowed = "move";
+                setDragId(d.id);
+              },
+              onEnd: endDrag,
+            },
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The day the deal should close, as a leaf from a wall calendar in the colour of its stage. */
+function DayLeaf({ date, tone, locale }: { date: string | null; tone: Tone; locale: string }) {
+  const part = (o: Intl.DateTimeFormatOptions) => new Date(date!).toLocaleDateString(locale, { ...o, timeZone: "UTC" });
+  return (
+    <span
+      className={`flex h-12 w-11 shrink-0 flex-col overflow-hidden rounded-md border bg-white text-center ${date ? "border-slate-300" : "border-dashed border-slate-300"}`}
+    >
+      <span aria-hidden className={`h-1.5 shrink-0 ${TONES[tone].bar}`} />
+      {date ? (
+        <span className="flex flex-1 flex-col items-center justify-center">
+          <span className="font-display text-base leading-none font-bold text-ink tabular-nums">{part({ day: "numeric" })}</span>
+          <span className="mt-1 text-[11px] leading-none text-slate-500">{part({ month: "short" })}</span>
+        </span>
+      ) : (
+        <span aria-hidden className="grid flex-1 place-items-center text-slate-300">
+          –
+        </span>
+      )}
+    </span>
   );
 }

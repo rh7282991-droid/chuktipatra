@@ -80,33 +80,6 @@ export function StatStrip({
   );
 }
 
-/** Pill-free filter: a recessed track with the chosen option raised onto it. */
-export function FilterTabs({
-  options,
-}: {
-  options: { key: string; href: string; label: ReactNode; count?: ReactNode; active: boolean }[];
-}) {
-  return (
-    <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-paper-dark/80 p-0.5 ring-1 ring-line ring-inset">
-      {options.map((o) => (
-        <Link
-          key={o.key}
-          href={o.href}
-          aria-current={o.active ? "page" : undefined}
-          className={`rounded-md px-3 py-1.5 text-[13px] transition-colors ${
-            o.active
-              ? "bg-white font-semibold text-ink shadow-[0_0_0_1px_rgb(23_33_29/0.06),0_1px_2px_rgb(23_33_29/0.08)]"
-              : "font-medium text-slate-600 hover:text-ink"
-          }`}
-        >
-          {o.label}
-          {o.count !== undefined && <span className="ml-1.5 text-xs text-slate-400 tabular-nums">{o.count}</span>}
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 const avatarTones = [
   "bg-brand-100 text-brand-800",
   "bg-amber-100 text-amber-800",

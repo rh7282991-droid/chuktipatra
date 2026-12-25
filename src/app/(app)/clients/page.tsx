@@ -1,14 +1,18 @@
 import Link from "next/link";
-import { Avatar, ClientStatusBadge, EmptyState, FilterTabs, PageHeader, StatStrip } from "@/components/crm-ui";
-import { IconArrowRight, IconCheck, IconMail, IconPhone, IconPlus, IconSearch, IconUsers, IconWallet, IconTrend } from "@/components/icons";
-import { CLIENT_STATUSES, formatTotals, sumByCurrency } from "@/lib/crm";
+import { Avatar, EmptyState, PageHeader } from "@/components/crm-ui";
+import { DocList, Steps, type Tone } from "@/components/doc-list";
+import { IconPlus, IconSearch, IconUsers } from "@/components/icons";
+import { StagePanel } from "@/components/stage-panel";
+import { CLIENT_STATUSES, totalLine } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
 import { balance, invoiceState, received, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Client, ClientStatus, Currency } from "@/lib/types";
 
 type Money = { client_id: string | null; total: number; paid_amount: number; currency: Currency; status: "unpaid" | "paid"; due_date: string };
-const fill = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+
+const DOT: Record<ClientStatus, string> = { lead: "bg-sky-500", active: "bg-brand-500", past: "bg-slate-400" };
+const TONE: Record<ClientStatus, Tone> = { lead: "lead", active: "done", past: "closed" };
 
 export default async function ClientsPage({
   searchParams,
@@ -18,7 +22,7 @@ export default async function ClientsPage({
   const { lang, t } = await getDict();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 100);
-  const status = (CLIENT_STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as ClientStatus) : null;
+  const status = CLIENT_STATUSES.find((s) => s === sp.status) ?? null;
   const supabase = await createClient();
 
   const [{ data }, { data: contractRows }, { data: proposalRows }, { data: invoiceRows }, { data: activityRows }] = await Promise.all([
@@ -41,197 +45,123 @@ export default async function ClientsPage({
     for (const r of rows ?? []) if (r.client_id) m.set(r.client_id, (m.get(r.client_id) ?? 0) + 1);
     return m;
   };
-  const contracts = count(contractRows);
-  const proposals = count(proposalRows);
   const invoices = (invoiceRows ?? []) as Money[];
-  const invoiceCount = count(invoices);
-  const money = (id: string, paid: boolean) =>
-    sumByCurrency(
-      invoices
-        .filter((i) => i.client_id === id)
-        .map((i) => ({ value: paid ? received(i) : balance(i), currency: i.currency })),
-    );
-  const overdueIds = new Set(invoices.filter((i) => i.client_id && invoiceState(i, today) === "overdue").map((i) => i.client_id!));
+  const papers = [
+    { of: count(contractRows), text: ll.contracts },
+    { of: count(proposalRows), text: ll.proposals },
+    { of: count(invoices), text: ll.invoices },
+  ];
   const lastActivity = new Map<string, string>();
   for (const a of (activityRows ?? []) as { client_id: string | null; created_at: string }[]) {
     if (a.client_id && !lastActivity.has(a.client_id)) lastActivity.set(a.client_id, a.created_at);
   }
   const shortDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
 
-  // ---- Summary ----
-  const thisMonth = today.slice(0, 7);
-  const paidAll = sumByCurrency(invoices.map((i) => ({ value: received(i), currency: i.currency })));
-  const dueAll = sumByCurrency(invoices.map((i) => ({ value: balance(i), currency: i.currency })));
-  const stats = [
-    {
-      label: ll.total,
-      value: num(all.length),
-      hint: fill(ll.newThisMonth, { n: num(all.filter((c) => c.created_at.slice(0, 7) === thisMonth).length) }),
-      icon: <IconUsers size={15} />,
-      accent: "brand" as const,
-    },
-    {
-      label: ll.active,
-      value: num(all.filter((c) => c.status === "active").length),
-      href: "/clients?status=active",
-      icon: <IconTrend size={15} />,
-      accent: "violet" as const,
-    },
-    { label: ll.earned, value: formatTotals(paidAll), icon: <IconCheck size={15} strokeWidth={2.4} />, accent: "brand" as const },
-    {
-      label: ll.due,
-      value: formatTotals(dueAll),
-      href: "/invoices?state=unpaid",
-      icon: <IconWallet size={15} />,
-      accent: "amber" as const,
-    },
-  ];
+  /** What these clients have paid and still owe. */
+  const money = (clients: Client[]) => {
+    const ids = new Set(clients.map((c) => c.id));
+    const theirs = invoices.filter((i) => i.client_id && ids.has(i.client_id));
+    const sum = (of: (i: Money) => number) => totalLine(theirs.map((i) => ({ value: of(i), currency: i.currency })));
+    return {
+      paid: sum(received),
+      due: theirs.some((i) => balance(i) > 0) ? ll.owes.replace("{money}", sum(balance)) : undefined,
+      invoiced: theirs.length > 0,
+      late: theirs.some((i) => invoiceState(i, today) === "overdue"),
+    };
+  };
+
+  const newButton = (
+    <Link href="/clients/new" className="btn-primary">
+      <IconPlus size={16} />
+      {l.newClient}
+    </Link>
+  );
+
+  if (all.length === 0) {
+    return (
+      <div className="space-y-5">
+        <PageHeader title={l.title} />
+        <div className="card p-0">
+          <EmptyState icon={<IconUsers />} text={l.empty} action={newButton} />
+        </div>
+      </div>
+    );
+  }
 
   // ---- Filter ----
+  const at = (s: ClientStatus | null) => (s ? all.filter((c) => c.status === s) : all);
   const needle = q.toLowerCase();
-  const clients = all.filter(
-    (c) => (!status || c.status === status) && (!needle || [c.name, c.company, c.email, c.phone].some((v) => v.toLowerCase().includes(needle))),
-  );
-  const counts = { all: all.length, ...Object.fromEntries(CLIENT_STATUSES.map((s) => [s, all.filter((c) => c.status === s).length])) } as Record<string, number>;
-  const href = (s: string | null) => {
+  const clients = at(status).filter((c) => !needle || [c.name, c.company, c.email, c.phone].some((v) => v.toLowerCase().includes(needle)));
+  const href = (s: ClientStatus | null) => {
     const p = new URLSearchParams();
     if (q) p.set("q", q);
     if (s) p.set("status", s);
     const str = p.toString();
     return str ? `/clients?${str}` : "/clients";
   };
-  const cols = "lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem_1rem]";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={l.title}
-        subtitle={l.subtitle}
         action={
-          <Link href="/clients/new" className="btn-primary">
-            <IconPlus size={16} />
-            {l.newClient}
-          </Link>
+          <>
+            {/* Beside the button on wide screens, on its own line on phones. */}
+            <form className="relative order-last w-full sm:order-none sm:-mr-3 sm:ml-auto sm:w-72" action="/clients">
+              {status && <input type="hidden" name="status" value={status} />}
+              <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
+              <input name="q" type="search" defaultValue={q} placeholder={l.search} aria-label={l.search} className="input py-2 pl-9 text-sm" />
+            </form>
+            {newButton}
+          </>
         }
       />
-
-      {all.length > 0 && <StatStrip items={stats} />}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <FilterTabs
-          options={[null, ...CLIENT_STATUSES].map((s) => ({
+      <StagePanel
+        label={l.status}
+        cells={[null, ...CLIENT_STATUSES].map((s, i) => {
+          const m = money(at(s));
+          return {
             key: s ?? "all",
             href: href(s),
             label: s ? t.crm.clientStatus[s] : l.all,
-            count: num(counts[s ?? "all"] ?? 0),
+            count: num(at(s).length),
+            money: ll.paid.replace("{money}", m.paid),
+            extra: m.due,
+            dot: s ? DOT[s] : undefined,
             active: s === status,
-          }))}
-        />
-        <form className="relative sm:w-72" action="/clients">
-          {status && <input type="hidden" name="status" value={status} />}
-          <IconSearch size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400" />
-          <input name="q" defaultValue={q} placeholder={l.search} className="input py-2 pl-9 text-sm" />
-        </form>
-      </div>
-
+            next: i > 1,
+          };
+        })}
+      />
       {clients.length === 0 ? (
         <div className="card p-0">
-          <EmptyState icon={<IconUsers />} text={all.length === 0 ? l.empty : l.noMatch} />
+          <EmptyState icon={<IconUsers />} text={q || !status ? l.noMatch : ll.none[status]} />
         </div>
       ) : (
-        <div className="card overflow-hidden p-0">
-          {/* Column heads (wide screens) */}
-          <div className={`hidden gap-4 border-b border-line bg-paper/60 px-5 py-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase lg:grid ${cols}`}>
-            <span>{ll.colClient}</span>
-            <span>{ll.colContact}</span>
-            <span>{ll.colDocs}</span>
-            <span className="text-right">{ll.colPaid}</span>
-            <span className="text-right">{ll.colDue}</span>
-            <span className="text-right">{ll.colLast}</span>
-            <span />
-          </div>
-          <ul className="divide-y divide-line">
-            {clients.map((c) => {
-              const paid = formatTotals(money(c.id, true));
-              const due = formatTotals(money(c.id, false));
-              const docs = [
-                [contracts.get(c.id) ?? 0, ll.contracts],
-                [proposals.get(c.id) ?? 0, ll.proposals],
-                [invoiceCount.get(c.id) ?? 0, ll.invoices],
-              ].filter(([n]) => (n as number) > 0) as [number, string][];
-              const last = lastActivity.get(c.id);
-              return (
-                <li key={c.id}>
-                  <Link href={`/clients/${c.id}`} className={`group grid items-center gap-x-4 gap-y-3 px-5 py-4 transition-colors hover:bg-paper/70 ${cols}`}>
-                    {/* Client */}
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Avatar name={c.name} />
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate font-semibold text-ink group-hover:text-brand-700">{c.name}</span>
-                          <ClientStatusBadge status={c.status} label={t.crm.clientStatus[c.status]} />
-                        </span>
-                        <span className="block truncate text-[13px] text-slate-500">
-                          {c.company || fill(ll.since, { d: shortDate(c.created_at) })}
-                        </span>
-                      </span>
-                    </span>
-
-                    {/* Contact */}
-                    <span className={`min-w-0 space-y-0.5 text-[13px] text-slate-600 ${!c.email && !c.phone ? "hidden lg:block" : ""}`}>
-                      {c.email && (
-                        <span className="flex items-center gap-1.5 truncate">
-                          <IconMail size={13} className="shrink-0 text-slate-400" />
-                          <span className="truncate">{c.email}</span>
-                        </span>
-                      )}
-                      {c.phone && (
-                        <span className="flex items-center gap-1.5 truncate">
-                          <IconPhone size={13} className="shrink-0 text-slate-400" />
-                          <span className="truncate">{c.phone}</span>
-                        </span>
-                      )}
-                      {!c.email && !c.phone && <span className="text-slate-400">{ll.never}</span>}
-                    </span>
-
-                    {/* Documents */}
-                    <span className="flex flex-wrap gap-1.5">
-                      {docs.length ? (
-                        docs.map(([n, label]) => (
-                          <span key={label} className="rounded-md bg-paper-dark px-2 py-0.5 text-xs text-slate-600">
-                            <b className="font-semibold text-ink tabular-nums">{num(n)}</b> {label}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-[13px] text-slate-400">{ll.noDocs}</span>
-                      )}
-                    </span>
-
-                    {/* Money: one line on phones, two columns on wide screens */}
-                    <span className="flex gap-6 lg:contents">
-                    <span className="flex items-baseline gap-2 text-sm lg:block lg:text-right">
-                      <span className="text-xs text-slate-500 lg:hidden">{ll.colPaid}</span>
-                      <span className={`font-semibold tabular-nums ${paid === "0" ? "text-slate-400" : "text-brand-700"}`}>{paid === "0" ? ll.never : paid}</span>
-                    </span>
-                    <span className="flex items-baseline gap-2 text-sm lg:block lg:text-right">
-                      <span className="text-xs text-slate-500 lg:hidden">{ll.colDue}</span>
-                      <span
-                        className={`font-semibold tabular-nums ${due === "0" ? "text-slate-400" : overdueIds.has(c.id) ? "text-seal-700" : "text-amber-700"}`}
-                      >
-                        {due === "0" ? ll.never : due}
-                      </span>
-                    </span>
-                    </span>
-
-                    {/* Last activity */}
-                    <span className="hidden text-right text-[13px] text-slate-500 lg:block">{last ? shortDate(last) : ll.never}</span>
-                    <IconArrowRight size={15} className="hidden text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-700 lg:block" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <DocList
+          rows={clients.map((c) => {
+            const m = money([c]);
+            const last = lastActivity.get(c.id);
+            const docs = papers.filter((p) => p.of.get(c.id)).map((p) => p.text.replace("{n}", num(p.of.get(c.id)!)));
+            const contact = [c.company, c.email, c.phone].filter(Boolean).join(" / ");
+            const when = last ? ll.last.replace("{d}", shortDate(last)) : ll.since.replace("{d}", shortDate(c.created_at));
+            return {
+              id: c.id,
+              href: `/clients/${c.id}`,
+              title: c.name,
+              client: contact ? { name: contact } : undefined,
+              refNo: when,
+              sheet: <Avatar name={c.name} />,
+              bars: <Steps at={CLIENT_STATUSES.indexOf(c.status) + 1} tone={TONE[c.status]} />,
+              tone: TONE[c.status],
+              status: t.crm.clientStatus[c.status],
+              note: docs.length ? docs.join(", ") : ll.noDocs,
+              money: m.paid,
+              date: m.due ?? (m.invoiced ? ll.allPaid : ll.noMoney),
+              dateTone: m.due ? (m.late ? "late" : "wait") : undefined,
+            };
+          })}
+        />
       )}
     </div>
   );
