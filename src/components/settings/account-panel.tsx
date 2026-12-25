@@ -3,9 +3,9 @@
 import { useActionState, useState, useTransition } from "react";
 import { changePassword, linkGoogle, signOutEverywhere, unlinkGoogle, type AuthState } from "@/app/actions/auth";
 import { saveProfile, type CrmState } from "@/app/actions/crm";
-import { IconMail } from "@/components/icons";
+import { IconCheck, IconLogout, IconMail } from "@/components/icons";
 import { ImageField, toAvatar } from "@/components/settings/image-field";
-import { Card, SaveBar } from "@/components/settings/parts";
+import { Card, SaveBar, Tile } from "@/components/settings/parts";
 import type { Dict } from "@/lib/i18n";
 import { MIN_PASSWORD } from "@/lib/password";
 import { submitWithoutReset } from "@/lib/submit";
@@ -39,16 +39,19 @@ export function AccountPanel({
   ta: Dict["auth"];
 }) {
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 min-[70rem]:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
       <ProfileForm name={name} avatar={avatar} t={t} />
       <Card title={t.login} sub={t.loginSub}>
-        <div className="divide-y divide-line">
+        <div className="divide-y divide-line border-t border-line">
           <PasswordRow login={login} t={t} ta={ta} />
           {(login.googleAvailable || login.google) && <GoogleRow login={login} result={googleResult} mark={googleMark} t={t} />}
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">{t.everywhere}</p>
-              <p className="text-[13px] text-slate-500">{t.everywhereSub}</p>
+          <div className={ROW}>
+            <Tile>
+              <IconLogout size={18} />
+            </Tile>
+            <div className="min-w-0 flex-1 basis-44">
+              <p className="text-[15px] font-semibold text-ink">{t.everywhere}</p>
+              <p className="mt-0.5 text-[13px] text-pretty text-slate-500">{t.everywhereSub}</p>
             </div>
             <form
               action={signOutEverywhere}
@@ -65,6 +68,9 @@ export function AccountPanel({
   );
 }
 
+/** What it is, how it stands, and the one thing to do about it. */
+const ROW = "flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-5 sm:px-6 max-sm:[&>button]:ml-14 max-sm:[&>form]:ml-14";
+
 function ProfileForm({ name, avatar, t }: { name: string; avatar: string | null; t: Dict["crm"]["settings"] }) {
   const [value, setValue] = useState({ name, avatar });
   const [sent, setSent] = useState(value);
@@ -76,7 +82,7 @@ function ProfileForm({ name, avatar, t }: { name: string; avatar: string | null;
   return (
     <form onSubmit={submitWithoutReset(action)}>
       <Card title={t.profile} sub={t.profileSub}>
-        <div className="space-y-5 px-5 py-5 sm:px-6">
+        <div className="space-y-5 border-t border-line px-5 py-6 sm:px-6">
           <ImageField
             name="avatar"
             label={t.avatar}
@@ -118,15 +124,15 @@ function PasswordRow({ login, t, ta }: { login: LoginInfo; t: Dict["crm"]["setti
     return result;
   }, {});
   return (
-    <div className="px-5 py-4 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <IconMail size={18} className="shrink-0 text-slate-500" />
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink">{t.emailRow}</p>
-            <p className="truncate text-[13px] text-slate-500">{login.email}</p>
-            {!login.hasPassword && <p className="text-[13px] text-amber-800">{t.noPassword}</p>}
-          </div>
+    <div>
+      <div className={ROW}>
+        <Tile>
+          <IconMail size={18} />
+        </Tile>
+        <div className="min-w-0 flex-1 basis-44">
+          <p className="text-[15px] font-semibold text-ink">{t.emailRow}</p>
+          <p className="mt-0.5 truncate text-[13px] text-slate-500">{login.email}</p>
+          {!login.hasPassword && <p className="text-[13px] font-medium text-amber-800">{t.noPassword}</p>}
         </div>
         {!open && (
           <button type="button" onClick={() => setOpen(true)} className="btn-secondary px-3.5 py-2 text-[13px]">
@@ -135,12 +141,12 @@ function PasswordRow({ login, t, ta }: { login: LoginInfo; t: Dict["crm"]["setti
         )}
       </div>
       {state.message && !open && (
-        <p role="status" className="mt-3 text-[13px] font-medium text-brand-700">
+        <p role="status" className="px-5 pb-5 text-[13px] font-medium text-brand-700 sm:px-6">
           {state.message}
         </p>
       )}
       {open && (
-        <form onSubmit={submitWithoutReset(action)} className="mt-4 max-w-md space-y-4">
+        <form onSubmit={submitWithoutReset(action)} className="space-y-4 bg-paper px-5 py-5 sm:px-6 [&>*]:max-w-md">
           {/* Lets a password manager know which account this is for. */}
           <input type="email" name="username" autoComplete="username" value={login.email} readOnly hidden />
           {login.hasPassword && (
@@ -188,14 +194,20 @@ function GoogleRow({ login, result, mark, t }: { login: LoginInfo; result?: stri
   const [state, setState] = useState<AuthState>(result === "ok" ? { message: t.googleDone } : result === "failed" ? { error: t.googleFailed } : {});
   const run = (action: () => Promise<AuthState>) => start(async () => setState((await action()) ?? {}));
   return (
-    <div className="px-5 py-4 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {mark}
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink">{t.google}</p>
-            <p className="truncate text-[13px] text-slate-500">{login.google ? `${t.googleOn} · ${login.google}` : t.googleOff}</p>
-          </div>
+    <div>
+      <div className={ROW}>
+        <Tile>{mark}</Tile>
+        <div className="min-w-0 flex-1 basis-44">
+          <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+            {t.google}
+            {login.google && (
+              <span className="inline-flex items-center gap-1 text-[13px] text-brand-700">
+                <IconCheck size={14} strokeWidth={2.6} />
+                {t.googleOn}
+              </span>
+            )}
+          </p>
+          <p className="mt-0.5 truncate text-[13px] text-slate-500">{login.google ?? t.googleOff}</p>
         </div>
         {!login.google ? (
           <button type="button" disabled={pending} onClick={() => run(linkGoogle)} className="btn-secondary px-3.5 py-2 text-[13px]">
@@ -215,7 +227,7 @@ function GoogleRow({ login, result, mark, t }: { login: LoginInfo; result?: stri
         ) : null}
       </div>
       {(state.error || state.message) && !pending && (
-        <p role={state.error ? "alert" : "status"} className={`mt-3 text-[13px] font-medium ${state.error ? "text-seal-700" : "text-brand-700"}`}>
+        <p role={state.error ? "alert" : "status"} className={`px-5 pb-5 text-[13px] font-medium sm:px-6 ${state.error ? "text-seal-700" : "text-brand-700"}`}>
           {state.error ?? state.message}
         </p>
       )}

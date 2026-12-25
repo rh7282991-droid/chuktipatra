@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- local data URL preview */
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 async function load(file: File): Promise<{ img: HTMLImageElement; done: () => void }> {
   const url = URL.createObjectURL(file);
@@ -58,7 +58,7 @@ export async function toAvatar(file: File): Promise<string> {
   }
 }
 
-/** A picture with buttons to choose, change or remove it. The value travels in a hidden input. */
+/** A picture with buttons to choose, change or remove it; a round one is a face, and stands in the middle. The value travels in a hidden input. */
 export function ImageField({
   name,
   label,
@@ -77,24 +77,22 @@ export function ImageField({
   onChange: (value: string | null) => void;
   read: (file: File) => Promise<string>;
   round?: boolean;
-  empty: string;
+  empty: ReactNode;
   text: { upload: string; change: string; remove: string; bad: string };
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [bad, setBad] = useState(false);
   return (
-    <div className="flex items-center gap-4 sm:gap-5">
+    <div className={round ? "flex flex-col items-center gap-4 text-center" : "flex items-center gap-4"}>
       <div
-        className={`grid size-20 shrink-0 place-items-center overflow-hidden ${
-          round ? "rounded-full bg-ink text-2xl font-semibold text-paper" : "rounded-xl border border-line bg-paper text-xs text-slate-500"
+        className={`grid shrink-0 place-items-center overflow-hidden ${
+          round ? "size-28 rounded-full bg-ink font-display text-4xl font-bold text-paper ring-4 ring-paper-dark" : `size-20 rounded-xl border bg-paper text-slate-400 ${value ? "border-line" : "border-dashed border-slate-300"}`
         }`}
       >
         {value ? <img src={value} alt="" className={round ? "size-full object-cover" : "max-h-full max-w-full object-contain p-1.5"} /> : empty}
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-ink">{label}</p>
-        <p className="mt-0.5 text-[13px] text-slate-500">{hint}</p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${round ? "justify-center" : ""}`}>
           <button type="button" onClick={() => input.current?.click()} aria-label={`${label}: ${value ? text.change : text.upload}`} className="btn-secondary px-3.5 py-1.5 text-[13px]">
             {value ? text.change : text.upload}
           </button>
@@ -109,6 +107,7 @@ export function ImageField({
             </button>
           )}
         </div>
+        <p className="mt-2 text-[13px] text-pretty text-slate-500">{hint}</p>
         {bad && (
           <p role="alert" className="mt-2 text-[13px] font-medium text-seal-700">
             {text.bad}

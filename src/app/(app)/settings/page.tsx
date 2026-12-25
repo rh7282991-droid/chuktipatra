@@ -1,8 +1,9 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiKeysPanel, type ConnectedApp } from "@/components/api-keys-panel";
-import { PageHeader } from "@/components/crm-ui";
+import { initials, PageHeader } from "@/components/crm-ui";
 import { GoogleMark } from "@/components/google-button";
+import { IconChat } from "@/components/icons";
 import { AccountPanel } from "@/components/settings/account-panel";
 import { BusinessForm } from "@/components/settings/business-form";
 import { SettingsTabs } from "@/components/settings/tabs";
@@ -19,7 +20,7 @@ import { createClient } from "@/lib/supabase/server";
 const TABS = ["business", "account", "claude"] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string; google?: string }> }) {
-  const { t } = await getDict();
+  const { lang, t } = await getDict();
   const sp = await searchParams;
   const supabase = await createClient();
   // The full user record (not just the token): it lists the ways this account can log in.
@@ -42,22 +43,47 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const identities = user.identities ?? [];
   const google = identities.find((i) => i.provider === "google");
   const s = t.crm.settings;
+  const locale = lang === "bn" ? "bn-BD" : "en-GB";
+  const num = (n: number) => n.toLocaleString(locale);
+
+  // What each part holds, said on its tab.
+  const avatar = picRes.data?.avatar ?? null;
+  const brand = branding.business_name.trim() || branding.full_name.trim();
+  const details = [branding.logo, branding.business_name, branding.phone, branding.website, branding.address];
+  const filled = details.filter((x) => x?.trim()).length;
+  const keys = (keysRes.data ?? []) as ApiKeyRow[];
+  const apps = (appsRes.data ?? []) as ConnectedApp[];
+  const links = [apps.length && s.claudeApps.replace("{n}", num(apps.length)), keys.length && s.claudeKeys.replace("{n}", num(keys.length))].filter(Boolean);
+  const picture = (src: string, fit: string) => (
+    // eslint-disable-next-line @next/next/no-img-element -- small data URL
+    <img src={src} alt="" className={`size-full ${fit}`} />
+  );
 
   return (
-    <div className="space-y-6">
-      <PageHeader title={s.title} subtitle={s.subtitle} />
+    <div className="space-y-5">
+      <PageHeader title={s.title} />
       <SettingsTabs
         label={s.title}
         initial={TABS.find((x) => x === sp.tab) ?? "business"}
         tabs={[
-          { key: "business", label: s.tabs.business, panel: <BusinessForm initial={branding} today={formatDate(todayISO())} t={s} /> },
+          {
+            key: "business",
+            label: s.tabs.business,
+            face: branding.logo ? picture(branding.logo, "object-contain p-2") : initials(brand),
+            value: brand || s.noName,
+            note: filled === details.length ? s.filledAll : s.filled.replace("{all}", num(details.length)).replace("{n}", num(filled)),
+            panel: <BusinessForm initial={branding} today={formatDate(todayISO())} t={s} />,
+          },
           {
             key: "account",
             label: s.tabs.account,
+            face: avatar ? picture(avatar, "object-cover") : initials(branding.full_name),
+            value: branding.full_name.trim() || s.noName,
+            note: user.email ?? "",
             panel: (
               <AccountPanel
                 name={branding.full_name}
-                avatar={picRes.data?.avatar ?? null}
+                avatar={avatar}
                 login={{
                   email: user.email ?? "",
                   hasPassword: hasPassword(user),
@@ -75,11 +101,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {
             key: "claude",
             label: s.tabs.claude,
+            face: <IconChat size={20} />,
+            value: links.length ? s.claudeOn : s.claudeOff,
+            note: links.length ? links.join(", ") : s.claudeNote,
             panel: (
               <ApiKeysPanel
-                keys={(keysRes.data ?? []) as ApiKeyRow[]}
-                apps={(appsRes.data ?? []) as ConnectedApp[]}
+                keys={keys}
+                apps={apps}
                 mcpUrl={`${publicOrigin(h)}/api/mcp`}
+                locale={locale}
                 t={t.mcp}
               />
             ),
