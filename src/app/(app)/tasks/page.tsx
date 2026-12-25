@@ -3,8 +3,6 @@ import { IconCheckCircle } from "@/components/icons";
 import { StagePanel } from "@/components/stage-panel";
 import { NewNote, NoteBoard, PlainNote, TaskNote, type NoteColor } from "@/components/task-notes";
 import type { TaskRow } from "@/components/tasks";
-import { demoFlows } from "@/lib/demo-flows";
-import { DEMO_UNTIL, demoTasks } from "@/lib/demo-tasks";
 import { getDict } from "@/lib/i18n";
 import { addDays, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +42,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const { lang, t } = await getDict();
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data, error }, { data: clientRows }] = await Promise.all([
+  const [{ data }, { data: clientRows }] = await Promise.all([
     supabase
       .from("tasks")
       .select("id, title, due_date, done, created_at, client:clients(id, name)")
@@ -59,9 +57,6 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const today = todayISO();
   const view: View = VIEWS.find((v) => v === sp.when) ?? "open";
 
-  // Samples are shown but not counted, and need a list that did load.
-  const demos = !error && tasks.length < DEMO_UNTIL ? demoTasks(today) : [];
-
   const pick = (from: typeof tasks, v: View) =>
     from.filter((x) => {
       if (v === "done" || x.done) return v === "done" && x.done;
@@ -70,9 +65,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       return v === (x.due_date < today ? "late" : x.due_date === today ? "today" : "next");
     });
   const notes = pick(tasks, view);
-  const samples = pick(demos, view);
-  const flows = samples.length > 0 ? demoFlows(today) : {};
-  const colors = noteColors([...tasks, ...demos]);
+  const colors = noteColors(tasks);
   // Nothing new is written late or already done.
   const canWrite = view !== "late" && view !== "done";
 
@@ -90,13 +83,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           active: v === view,
         }))}
       />
-      {samples.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-600">
-          <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[13px] font-semibold text-amber-900">{l.demo}</span>
-          {l.demoNote}
-        </p>
-      )}
-      {!canWrite && notes.length + samples.length === 0 ? (
+      {!canWrite && notes.length === 0 ? (
         <div className="card p-0">
           <EmptyState icon={<IconCheckCircle />} text={l.empty[view]} />
         </div>
@@ -115,19 +102,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           {notes.map((task) => (
             <TaskNote key={task.id} task={task} color={colors.get(task.id)!} clients={clients} l={l} today={today} locale={locale} />
           ))}
-          {samples.map((task) => (
-            <TaskNote
-              key={task.id}
-              task={task}
-              color={colors.get(task.id)!}
-              demo={flows[task.id] ?? { jobs: [], moments: [] }}
-              clients={clients}
-              l={l}
-              today={today}
-              locale={locale}
-            />
-          ))}
-          {notes.length + samples.length === 0 && <PlainNote text={l.empty[view]} />}
+          {notes.length === 0 && <PlainNote text={l.empty[view]} />}
         </NoteBoard>
       )}
     </div>

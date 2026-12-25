@@ -119,7 +119,7 @@ export function PaidBar({ share, tone }: { share: number; tone: Tone }) {
 
 export interface DocRow {
   id: string;
-  /** Left out for samples and deals, which have no page of their own. */
+  /** Left out for deals, which have no page of their own. */
   href?: string;
   title: string;
   /** Left out where the list already belongs to one client. */

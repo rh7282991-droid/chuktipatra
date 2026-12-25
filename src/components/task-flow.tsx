@@ -286,7 +286,6 @@ export function TaskFlow({
   task,
   sheet,
   when,
-  sample,
   clients,
   t,
   say,
@@ -298,8 +297,6 @@ export function TaskFlow({
   sheet: string;
   /** The note's own date label. */
   when: ReactNode;
-  /** The made-up flow of a sample note. */
-  sample?: Flow;
   clients: { id: string; name: string }[];
   t: Texts;
   say: Omit<Say, "t">;
@@ -308,7 +305,7 @@ export function TaskFlow({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [flow, setFlow] = useState<Flow | null | undefined>(sample);
+  const [flow, setFlow] = useState<Flow | null | undefined>();
   const [picked, setPicked] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [saving, save] = useTransition();
@@ -320,7 +317,7 @@ export function TaskFlow({
   }, []);
 
   useEffect(() => {
-    if (sample || !clientId) return;
+    if (!clientId) return;
     let live = true;
     setFlow(undefined);
     readTaskFlow(task.id, clientId)
@@ -329,11 +326,10 @@ export function TaskFlow({
     return () => {
       live = false;
     };
-  }, [sample, clientId, task.id, attempt]);
+  }, [clientId, task.id, attempt]);
 
   const job = flow?.jobs.find((j) => j.id === picked) ?? flow?.jobs[0];
-  // A sample's client has no page to go to.
-  const client = sample ? null : (task.client ?? null);
+  const client = task.client ?? null;
 
   return (
     <dialog
@@ -381,7 +377,6 @@ export function TaskFlow({
             <Alone
               text={t.noClient}
               action={
-                !sample &&
                 clients.length > 0 && (
                   <select
                     className="input w-64 max-w-full"

@@ -8,7 +8,6 @@ import { TaskFlow } from "@/components/task-flow";
 import type { TaskRow } from "@/components/tasks";
 import type { Dict } from "@/lib/i18n";
 import { addDays, daysBetween } from "@/lib/invoices";
-import type { Flow } from "@/lib/task-flow";
 
 /** The blank note is yellow; the ones on the board take the other colours. */
 const SHEET = {
@@ -70,7 +69,6 @@ const NOTE = "relative isolate flex min-h-44 flex-col p-5 sm:min-h-60";
 export function TaskNote({
   task,
   color,
-  demo,
   clients,
   l,
   today,
@@ -78,8 +76,6 @@ export function TaskNote({
 }: {
   task: TaskRow;
   color: NoteColor;
-  /** A sample, with its made-up flow: nothing on it can be changed. */
-  demo?: Flow;
   clients: { id: string; name: string }[];
   l: Dict["crm"]["tasks"];
   today: string;
@@ -100,7 +96,7 @@ export function TaskNote({
       {count && <span className="font-medium">{count}</span>}
     </p>
   );
-  const finish = !demo && (
+  const finish = (
     <button
       type="button"
       disabled={pending}
@@ -130,22 +126,18 @@ export function TaskNote({
       <Paper color={color} />
       <div className="flex min-h-9 items-center justify-between gap-2">
         {date}
-        {demo ? (
-          <span className="shrink-0 text-[13px] font-semibold text-ink/75">{l.demo}</span>
-        ) : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              if (window.confirm(l.confirmDelete)) start(() => deleteTask(task.id));
-            }}
-            aria-label={`${l.delete}: ${task.title}`}
-            title={l.delete}
-            className="relative z-10 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition-colors hover:bg-white/50 hover:text-ink"
-          >
-            <IconTrash size={16} />
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            if (window.confirm(l.confirmDelete)) start(() => deleteTask(task.id));
+          }}
+          aria-label={`${l.delete}: ${task.title}`}
+          title={l.delete}
+          className="relative z-10 -mr-2 grid size-9 shrink-0 place-items-center rounded-full text-ink/60 transition-colors hover:bg-white/50 hover:text-ink"
+        >
+          <IconTrash size={16} />
+        </button>
       </div>
 
       {/* The button covers the whole note; what else can be pressed lies above it. */}
@@ -157,13 +149,7 @@ export function TaskNote({
       >
         {task.title}
       </button>
-      {task.client && demo && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink/75">
-          <IconUsers size={14} className="shrink-0" />
-          {task.client.name}
-        </p>
-      )}
-      {task.client && !demo && (
+      {task.client && (
         <Link
           href={`/clients/${task.client.id}`}
           className="relative z-10 mt-1.5 flex max-w-full items-center gap-1.5 self-start text-[13px] font-medium text-ink/75 hover:text-ink hover:underline"
@@ -174,7 +160,7 @@ export function TaskNote({
       )}
 
       <div className="mt-auto flex min-h-13 flex-wrap items-end justify-between gap-x-2 pt-4">
-        {finish || <span />}
+        {finish}
         <span
           aria-hidden
           className="mr-3 inline-flex items-center gap-1.5 py-2 text-[13px] font-semibold text-ink/75 transition-colors group-hover/note:text-ink"
@@ -189,7 +175,6 @@ export function TaskNote({
           task={task}
           sheet={SHEET[color]}
           when={date}
-          sample={demo}
           clients={clients}
           t={l.flow}
           say={{
