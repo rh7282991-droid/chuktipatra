@@ -5,10 +5,10 @@ import { deleteClientRecord } from "@/app/actions/crm";
 import { ActivityFeed, ActivityForm, type ActivityRow } from "@/components/activity";
 import { ClientForm } from "@/components/client-form";
 import { ContractTable, type ContractRow } from "@/components/contract-table";
-import { Avatar, ClientStatusBadge, StageBadge, StatStrip } from "@/components/crm-ui";
+import { Avatar, BackLink, ClientStatusBadge, StageBadge, StatStrip } from "@/components/crm-ui";
 import { DealForm } from "@/components/deal-form";
 import { DeleteButton } from "@/components/delete-button";
-import { IconArrowLeft, IconGlobe, IconMail, IconPhone, IconPlus } from "@/components/icons";
+import { IconGlobe, IconMail, IconPhone, IconPlus } from "@/components/icons";
 import { TaskForm, TaskItem, type TaskRow } from "@/components/tasks";
 import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { ProposalBadge } from "@/components/proposal/proposal-badge";
@@ -114,10 +114,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-6">
-      <Link href="/clients" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700">
-        <IconArrowLeft size={16} />
-        {l.title}
-      </Link>
+      <BackLink href="/clients">{l.title}</BackLink>
 
       {/* Header */}
       <div className="card flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">

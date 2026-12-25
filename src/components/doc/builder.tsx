@@ -1,7 +1,6 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- data URL images */
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { saveDoc } from "@/app/actions/contracts";
@@ -11,7 +10,8 @@ import { saveAsTemplate } from "@/app/actions/templates";
 import { bleedCss, BlockView, blockCss, colCss, rowCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
 import { Editable, type EditableHandle } from "@/components/doc/editable";
 import { BlockInspector, PageInspector } from "@/components/doc/inspector";
-import { IconArrowLeft, IconTrash } from "@/components/icons";
+import { BackLink } from "@/components/crm-ui";
+import { IconTrash } from "@/components/icons";
 import { INVOICE_FIELDS } from "@/lib/doc/invoice-fields";
 import { PROPOSAL_FIELDS } from "@/lib/doc/proposal-fields";
 import {
@@ -426,9 +426,9 @@ export function DocBuilder({
     <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-slate-100">
       {/* Toolbar */}
       <div className="sticky top-16 z-30 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-5">
-        <Link href={backHref} className="btn-ghost px-2.5 py-1.5 text-sm">
-          <IconArrowLeft size={16} />
-        </Link>
+        <BackLink href={backHref} iconOnly>
+          {t.back}
+        </BackLink>
         <p className="min-w-0 flex-1 truncate font-display font-bold">{title}</p>
         <span
           className={`hidden items-center gap-1.5 text-xs font-semibold sm:flex ${

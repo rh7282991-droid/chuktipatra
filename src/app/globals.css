@@ -87,6 +87,16 @@
 /* ---------- Forms ---------- */
 @utility input {
   @apply w-full rounded-lg border border-slate-300/80 bg-white px-3 py-2.5 text-base text-ink shadow-[inset_0_1px_1px_rgb(0_0_0/0.03)] outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:ring-[3px] focus:ring-brand-500/15 disabled:bg-slate-50;
+  /* Dropdowns stand as tall as text boxes, with our own arrow. */
+  &:is(select) {
+    appearance: none;
+    padding-right: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23475569' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.9rem center;
+    background-size: 0.8rem;
+    background-repeat: no-repeat;
+  }
 }
 @utility label {
   @apply mb-1.5 block text-sm font-semibold text-slate-700;

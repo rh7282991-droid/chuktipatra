@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { PageHeader } from "@/components/crm-ui";
-import { IconArrowLeft } from "@/components/icons";
+import { BackLink, PageHeader } from "@/components/crm-ui";
 import { InvoiceForm } from "@/components/invoice/invoice-form";
+import { getBranding } from "@/lib/branding";
 import { getDict } from "@/lib/i18n";
 import { invoiceRef } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
@@ -16,18 +15,16 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   // RLS: only the owner gets a row back.
   const { data: invoice } = await supabase
     .from("invoices")
-    .select("id, number, title, client_name, client_email, items, currency, discount, vat_percent, paid_amount, notes, status, issue_date, due_date, payment_info")
+    .select("id, owner_id, doc, number, title, client_name, client_email, items, currency, discount, vat_percent, paid_amount, notes, status, issue_date, due_date, payment_info")
     .eq("id", id)
     .maybeSingle<Invoice>();
   if (!invoice) notFound();
   if (invoice.status === "paid") redirect(`/invoices/${id}`);
+  const branding = await getBranding(supabase, invoice.owner_id);
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <Link href={`/invoices/${id}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700">
-        <IconArrowLeft size={16} />
-        {invoiceRef(invoice.number)}
-      </Link>
+    <div className="space-y-5">
+      <BackLink href={`/invoices/${id}`}>{invoiceRef(invoice.number)}</BackLink>
       <PageHeader title={t.invoices.detail.editInvoice} />
       <InvoiceForm
         t={t.invoices}
@@ -36,6 +33,8 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
         contracts={[]}
         clients={[]}
         defaults={{ issueDate: invoice.issue_date, dueDate: invoice.due_date, paymentInfo: invoice.payment_info }}
+        branding={branding}
+        number={invoice.number}
         edit={invoice}
       />
     </div>

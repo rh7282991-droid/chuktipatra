@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
 import { deleteContract } from "@/app/actions/contracts";
 import { ContractEditor } from "@/components/contract-editor";
@@ -6,7 +7,7 @@ import { AgreementDocument } from "@/components/agreement";
 import { DocView } from "@/components/doc/doc-view";
 import { DeleteButton } from "@/components/delete-button";
 import { ContractInvoices } from "@/components/invoice/contract-invoices";
-import { IconArrowLeft, IconCheckCircle, IconClock, IconDownload } from "@/components/icons";
+import { IconCheckCircle, IconClock, IconDownload } from "@/components/icons";
 import { SendPanel } from "@/components/send-panel";
 import { ShareLink } from "@/components/share-link";
 import { SignatureList } from "@/components/signature-list";
@@ -56,13 +57,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     <div className="space-y-8">
       {/* Header */}
       <div className="space-y-5">
-        <Link
-          href="/contracts"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700"
-        >
-          <IconArrowLeft size={16} />
-          {t.back.replace("← ", "")}
-        </Link>
+        <BackLink href="/contracts">{t.nav.contracts}</BackLink>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">

@@ -1,19 +1,14 @@
-import Link from "next/link";
 import { ClientForm } from "@/components/client-form";
-import { PageHeader } from "@/components/crm-ui";
-import { IconArrowLeft } from "@/components/icons";
+import { BackLink, PageHeader } from "@/components/crm-ui";
 import { getDict } from "@/lib/i18n";
 
 export default async function NewClientPage() {
   const { t } = await getDict();
   return (
-    <div className="max-w-3xl space-y-6">
-      <Link href="/clients" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-brand-700">
-        <IconArrowLeft size={16} />
-        {t.crm.clients.title}
-      </Link>
+    <div className="max-w-3xl space-y-5">
+      <BackLink href="/clients">{t.crm.clients.title}</BackLink>
       <PageHeader title={t.crm.clients.newClient} />
-      <div className="card p-5 sm:p-7">
+      <div className="rounded-2xl border border-line bg-white p-5 shadow-paper sm:p-7">
         <ClientForm t={t.crm} />
       </div>
     </div>

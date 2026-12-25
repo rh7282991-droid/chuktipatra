@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
 import { deleteProposal } from "@/app/actions/proposals";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
-import { IconArrowLeft, IconCheckCircle, IconFile, IconReceipt, IconSend } from "@/components/icons";
+import { IconCheckCircle, IconFile, IconReceipt, IconSend } from "@/components/icons";
 import { ProposalSendPanel, ProposalShare } from "@/components/proposal/proposal-actions";
 import { ProposalBadge } from "@/components/proposal/proposal-badge";
 import { DesignedProposal } from "@/components/proposal/designed-proposal";
@@ -85,10 +86,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <Link href="/proposals" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
-          <IconArrowLeft size={16} />
-          {tp.title}
-        </Link>
+        <BackLink href="/proposals">{tp.title}</BackLink>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="display text-[1.75rem] leading-tight sm:text-[2rem]">{proposal.title}</h1>
           <ProposalBadge state={state} label={tp.state[state]} />

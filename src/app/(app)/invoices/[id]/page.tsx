@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
 import { deleteInvoice, startInvoiceDesign } from "@/app/actions/invoices";
 import { DesignedInvoice } from "@/components/invoice/designed-invoice";
 import { brandName } from "@/components/agreement";
 import { DeleteButton } from "@/components/delete-button";
-import { IconArrowLeft, IconFile } from "@/components/icons";
+import { IconFile } from "@/components/icons";
 import { InvoicePayment, InvoiceShare } from "@/components/invoice/invoice-actions";
 import { InvoiceBadge } from "@/components/invoice/invoice-badge";
 import { InvoiceReminders } from "@/components/invoice/invoice-reminders";
@@ -71,10 +72,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <Link href="/invoices" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700">
-          <IconArrowLeft size={16} />
-          {ti.title}
-        </Link>
+        <BackLink href="/invoices">{ti.title}</BackLink>
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="display font-mono text-[1.75rem] leading-tight sm:text-[2rem]">{ref}</h1>
           <InvoiceBadge state={state} label={ti.state[state]} />

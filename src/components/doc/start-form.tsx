@@ -1,13 +1,16 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { createDesignedContract, type FormState } from "@/app/actions/contracts";
-import { CurrencyToggle, DesignChoice, Step, SummaryCard } from "@/components/doc/form-kit";
+import { CurrencyToggle, DesignChoice, FORM_GRID, PaperPocket, Step } from "@/components/doc/form-kit";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { IconArrowRight } from "@/components/icons";
-import { formatMoney } from "@/lib/format";
+import { emptyDoc } from "@/lib/doc/model";
+import { buildTemplate } from "@/lib/doc/templates";
+import { formatDate, shortMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
-import type { Currency } from "@/lib/types";
+import { submitWithoutReset } from "@/lib/submit";
+import type { Branding, Currency } from "@/lib/types";
 
 export interface PickClient {
   id: string;
@@ -22,6 +25,8 @@ export function DesignStartForm({
   initialClientId = "",
   lang,
   myTemplates = [],
+  branding,
+  today,
 }: {
   t: Dict["builder"]["start"];
   tf: Dict["form"];
@@ -29,6 +34,9 @@ export function DesignStartForm({
   initialClientId?: string;
   lang: Lang;
   myTemplates?: SavedTemplate[];
+  /** The sender, as the client sees them on the paper. */
+  branding: Branding;
+  today: string;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createDesignedContract, {});
   // Start on the newest saved template if the user has one.
@@ -44,10 +52,27 @@ export function DesignStartForm({
 
   const picked = clients.find((c) => c.id === pick);
   const name = picked ? picked.name : pick === "new" ? newName : "";
+  const me = branding.business_name || branding.full_name || "Freelancer";
+  const doc = useMemo(
+    () =>
+      myTemplates.find((m) => `u:${m.id}` === template)?.doc ??
+      buildTemplate(template, {
+        title: project.trim() || t.docTitle,
+        clientName: name.trim() || t.sumClient,
+        freelancerName: me,
+        amount: Number(amount) || null,
+        currency,
+        date: formatDate(today),
+        logo: branding.logo,
+      }) ??
+      emptyDoc(),
+    [myTemplates, template, project, name, amount, currency, me, today, branding.logo, t],
+  );
+  const paper = { doc, names: { left: me, right: name.trim() } };
   const err = (k: string) => state.fieldErrors?.[k] && <p className="mt-1 text-xs text-seal-700">{state.fieldErrors[k]}</p>;
 
   return (
-    <form action={action} className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+    <form onSubmit={submitWithoutReset(action)} className={FORM_GRID}>
       <input type="hidden" name="template" value={template} />
       <input type="hidden" name="client_id" value={picked?.id ?? ""} />
       <input type="hidden" name="currency" value={currency} />
@@ -60,7 +85,7 @@ export function DesignStartForm({
 
       <div className="space-y-5">
         {/* 1. Who */}
-        <Step n={1} title={t.c1} hint={t.c1Hint}>
+        <Step n={1} title={t.c1} done={Boolean(name.trim())}>
           <div className="grid gap-4 sm:grid-cols-2">
             {clients.length > 0 && (
               <div className="sm:col-span-2">
@@ -118,7 +143,7 @@ export function DesignStartForm({
         </Step>
 
         {/* 2. What */}
-        <Step n={2} title={t.c2} hint={t.c2Hint}>
+        <Step n={2} title={t.c2} done={Boolean(project.trim())} aside={<CurrencyToggle value={currency} onChange={setCurrency} label={tf.currency} />}>
           <div className="space-y-4">
             <div>
               <label className="label" htmlFor="project_name">
@@ -137,12 +162,9 @@ export function DesignStartForm({
               {err("project_name")}
             </div>
             <div>
-              <div className="mb-1.5 flex items-end justify-between gap-3">
-                <label className="label mb-0" htmlFor="total_amount">
-                  {t.amount}
-                </label>
-                <CurrencyToggle value={currency} onChange={setCurrency} label={tf.currency} />
-              </div>
+              <label className="label" htmlFor="total_amount">
+                {t.amount}
+              </label>
               <input
                 id="total_amount"
                 name="total_amount"
@@ -162,25 +184,25 @@ export function DesignStartForm({
         </Step>
 
         {/* 3. Design */}
-        <Step n={3} title={t.c3}>
-          <DesignChoice value={template} onChange={setTemplate} kind="contract" lang={lang} t={t} mine={myTemplates} />
+        <Step n={3} title={t.c3} done>
+          <DesignChoice value={template} onChange={setTemplate} kind="contract" lang={lang} t={t} mine={myTemplates} paper={paper} />
         </Step>
       </div>
 
-      <SummaryCard
-        title={t.summary}
+      <PaperPocket
+        paper={paper}
+        totalLabel={t.sumAmount}
+        total={Number(amount) > 0 ? shortMoney(Number(amount), currency) : t.sumEmpty}
         rows={[
           { label: t.sumClient, value: name.trim() || t.sumEmpty },
           { label: t.sumProject, value: project.trim() || t.sumEmpty },
-          { label: t.sumAmount, value: Number(amount) > 0 ? formatMoney(Number(amount), currency) : t.sumEmpty, strong: true },
         ]}
-        nextTitle={t.next}
-        next={[t.cNext1, t.cNext2, t.cNext3]}
+        note={t.cNext1}
         error={state.error}
         submit={
           <>
             {t.create}
-            <IconArrowRight size={16} />
+            <IconArrowRight size={17} strokeWidth={2.4} />
           </>
         }
         disabled={pending}

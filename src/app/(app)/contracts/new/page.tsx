@@ -1,9 +1,10 @@
-import Link from "next/link";
+import { BackLink, PageHeader } from "@/components/crm-ui";
 import { DesignStartForm, type PickClient } from "@/components/doc/start-form";
 import type { SavedTemplate } from "@/components/doc/template-picker";
-import { IconArrowLeft } from "@/components/icons";
+import { getBranding } from "@/lib/branding";
 import { getDict } from "@/lib/i18n";
-import { createClient } from "@/lib/supabase/server";
+import { todayISO } from "@/lib/invoices";
+import { createClient, getUser } from "@/lib/supabase/server";
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
   const { t, lang } = await getDict();
@@ -19,22 +20,15 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
     .order("created_at", { ascending: false })
     .limit(50);
   const myTemplates = (saved ?? []) as SavedTemplate[];
+  const user = await getUser();
+  const branding = await getBranding(supabase, user?.id ?? "", user?.email ?? "");
   const s = t.builder.start;
 
   return (
-    <div className="max-w-5xl">
-      <Link
-        href={client ? `/clients/${client}` : "/contracts"}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-700"
-      >
-        <IconArrowLeft size={16} />
-        {t.back.replace("← ", "")}
-      </Link>
-      <h1 className="display mt-3 text-[1.75rem] leading-tight sm:text-[2rem]">{s.title}</h1>
-      <p className="mt-2 max-w-2xl text-slate-600">{s.intro}</p>
-      <div className="mt-8">
-        <DesignStartForm t={s} tf={t.form} clients={clients} initialClientId={client} lang={lang} myTemplates={myTemplates} />
-      </div>
+    <div className="space-y-5">
+      <BackLink href={client ? `/clients/${client}` : "/contracts"}>{client ? t.back.replace("← ", "") : t.nav.contracts}</BackLink>
+      <PageHeader title={s.title} />
+      <DesignStartForm t={s} tf={t.form} clients={clients} initialClientId={client} lang={lang} myTemplates={myTemplates} branding={branding} today={todayISO()} />
     </div>
   );
 }

@@ -1,6 +1,27 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { IconArrowLeft } from "@/components/icons";
 import type { ActivityKind, ClientStatus, DealStage } from "@/lib/types";
+
+/**
+ * The way back to the page above, the same on every page: a green seal with
+ * the arrow, and the name of where it leads. `iconOnly` for tight toolbars.
+ */
+export function BackLink({ href, children, iconOnly = false }: { href: string; children: string; iconOnly?: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-label={iconOnly ? children : undefined}
+      title={iconOnly ? children : undefined}
+      className={`group inline-flex max-w-full items-center rounded-full bg-brand-100 p-1 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-800 hover:text-white ${iconOnly ? "" : "gap-2.5 pr-4"}`}
+    >
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-700 text-white transition-colors group-hover:bg-white group-hover:text-brand-800">
+        <IconArrowLeft size={17} strokeWidth={2.4} />
+      </span>
+      {!iconOnly && <span className="truncate">{children}</span>}
+    </Link>
+  );
+}
 
 export function PageHeader({
   title,
