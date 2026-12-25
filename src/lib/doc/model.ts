@@ -141,14 +141,27 @@ export interface InvoiceData {
   total: number;
   /** Invoices: discount, VAT and part payments, shown around the total. */
   charges?: { subtotal: number; discount: number; vatPercent: number; vat: number; paid: number; balance: number };
+  /** Invoices paid in full: the day the last of the money came in. */
+  paidOn?: string;
   fields: Record<string, string>;
 }
+
+/** What the ready designs say while money is due, and once it has come in. */
+const PAID_WORDS: [string, string][] = [
+  ["How to pay\n{{payment_info}}", "Payment received\nPaid in full on {{paid_on}}"],
+  ["কীভাবে টাকা পাঠাবেন\n{{payment_info}}", "পেমেন্ট পেয়েছি\nপুরো টাকা পরিশোধ হয়েছে: {{paid_on}}"],
+  ["Total due", "Total paid"],
+  ["Amount due", "Total paid"],
+  ["মোট দেয়", "মোট পরিশোধ"],
+];
 
 const FIELD_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 /** Replaces {{field}} placeholders with the invoice's values; unknown ones stay as typed. */
 export function fillFields(text: string, data?: InvoiceData | null): string {
-  if (!data || !text.includes("{{")) return text;
+  if (!data) return text;
+  if (data.paidOn) text = PAID_WORDS.find(([due]) => due === text.trim())?.[1].replace("{{paid_on}}", data.paidOn) ?? text;
+  if (!text.includes("{{")) return text;
   return text
     .split("\n")
     .flatMap((line) => {

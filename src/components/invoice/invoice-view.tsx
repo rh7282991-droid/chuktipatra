@@ -123,9 +123,9 @@ export function InvoiceView({ invoice, branding }: { invoice: Invoice; branding:
       </div>
 
       {/* How to pay + notes */}
-      {(invoice.payment_info || invoice.notes) && (
+      {((invoice.payment_info && state !== "paid") || invoice.notes) && (
         <div className="mt-10 grid gap-6 border-t border-slate-200 pt-6 sm:grid-cols-2">
-          {invoice.payment_info && (
+          {invoice.payment_info && state !== "paid" && (
             <div>
               <p className="text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">How to pay</p>
               <p className="mt-2 text-sm leading-relaxed break-words whitespace-pre-line">{invoice.payment_info}</p>

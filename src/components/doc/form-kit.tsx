@@ -63,11 +63,12 @@ export const chip = (on: boolean) =>
   }`;
 
 /** A real document, shrunk to the given width. */
-export function MiniPaper({ doc, data, names, width }: { doc: Doc; data?: InvoiceData | null; names: SignatureNames; width: number }) {
+export function MiniPaper({ doc, data, names, stamp, width }: Paper & { width: number }) {
   return (
     <div inert aria-hidden style={{ width }} className="overflow-hidden">
-      <div style={{ width: PAGE_WIDTH, transform: `scale(${width / PAGE_WIDTH})`, transformOrigin: "top left" }}>
+      <div className="relative" style={{ width: PAGE_WIDTH, transform: `scale(${width / PAGE_WIDTH})`, transformOrigin: "top left" }}>
         <DocView doc={doc} data={data} names={names} className="" />
+        {stamp}
       </div>
     </div>
   );
@@ -301,6 +302,8 @@ export interface Paper {
   doc: Doc;
   data?: InvoiceData | null;
   names: SignatureNames;
+  /** Lies over the corner of the paper, like "PAID". */
+  stamp?: ReactNode;
 }
 
 /**

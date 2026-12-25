@@ -22,13 +22,14 @@ export function InvoiceShare({
 }: {
   url: string;
   email: string;
-  messages: { subject: string; send: string; remind: string };
+  messages: Record<InvoiceState, { subject: string; body: string }>;
   state: InvoiceState;
   t: Dict["invoices"]["detail"];
 }) {
   const [copied, setCopied] = useState(false);
   const overdue = state === "overdue";
-  const body = overdue ? messages.remind : messages.send;
+  const paid = state === "paid";
+  const { subject, body } = messages[state];
 
   async function copy() {
     try {
@@ -43,16 +44,10 @@ export function InvoiceShare({
   return (
     <div className={`card space-y-4 ${overdue ? "border-seal-100" : ""}`}>
       <div>
-        <h2 className="font-display text-lg font-bold">{overdue ? t.remindTitle : t.linkTitle}</h2>
-        <p className="mt-1 text-sm text-slate-600">{overdue ? t.remindHelp : t.linkHelp}</p>
+        <h2 className="font-display text-lg font-bold">{paid ? t.receiptTitle : overdue ? t.remindTitle : t.linkTitle}</h2>
+        <p className="mt-1 text-sm text-slate-600">{paid ? t.receiptHelp : overdue ? t.remindHelp : t.linkHelp}</p>
       </div>
-      <input
-        readOnly
-        value={url}
-        onFocus={(e) => e.currentTarget.select()}
-        aria-label="Invoice link"
-        className="input bg-slate-50 font-mono text-sm"
-      />
+      <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Invoice link" className="input bg-slate-50 font-mono text-sm" />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <button type="button" onClick={copy} className="btn-primary">
           {copied ? t.copied : t.copy}
@@ -60,10 +55,7 @@ export function InvoiceShare({
         <a href={waLink(body)} target="_blank" rel="noopener noreferrer" className="btn-secondary">
           {t.whatsapp}
         </a>
-        <a
-          href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(messages.subject)}&body=${encodeURIComponent(body)}`}
-          className="btn-secondary"
-        >
+        <a href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className="btn-secondary">
           <IconMail size={17} />
           {t.email}
         </a>

@@ -63,10 +63,20 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const nextDate = state !== "paid" && invoice.auto_remind ? nextReminderDate(invoice, reminders, today) : null;
 
   // Messages are in English, like the invoice itself.
+  const subject = `Invoice ${ref} from ${from}: ${invoice.title}`;
   const messages = {
-    subject: `Invoice ${ref} from ${from}: ${invoice.title}`,
-    send: `Hi ${invoice.client_name},\n\nHere is invoice ${ref} for "${invoice.title}" — ${partly ? `${due} left to pay` : amount}, due ${formatDate(invoice.due_date)}.\n${url}\n\nThank you!\n${from}`,
-    remind: `Hi ${invoice.client_name},\n\nA friendly reminder that invoice ${ref} for "${invoice.title}" (${partly ? `${due} left to pay` : amount}) was due on ${formatDate(invoice.due_date)}. You can see it and the payment details here:\n${url}\n\nPlease let me know once it's paid. Thank you!\n${from}`,
+    unpaid: {
+      subject,
+      body: `Hi ${invoice.client_name},\n\nHere is invoice ${ref} for "${invoice.title}" — ${partly ? `${due} left to pay` : amount}, due ${formatDate(invoice.due_date)}.\n${url}\n\nThank you!\n${from}`,
+    },
+    overdue: {
+      subject,
+      body: `Hi ${invoice.client_name},\n\nA friendly reminder that invoice ${ref} for "${invoice.title}" (${partly ? `${due} left to pay` : amount}) was due on ${formatDate(invoice.due_date)}. You can see it and the payment details here:\n${url}\n\nPlease let me know once it's paid. Thank you!\n${from}`,
+    },
+    paid: {
+      subject: `Receipt for invoice ${ref} from ${from}`,
+      body: `Hi ${invoice.client_name},\n\nThank you! We have received your payment of ${amount} for "${invoice.title}". Your receipt (invoice ${ref}, marked paid) is here to view, print or save as a PDF:\n${url}\n\n${from}`,
+    },
   };
 
   return (
@@ -95,7 +105,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         </p>
       </div>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
         {invoice.doc ? <DesignedInvoice invoice={invoice} branding={branding} /> : <InvoiceView invoice={invoice} branding={branding} />}
 
         <aside className="space-y-5">
@@ -123,9 +133,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             today={today}
             t={ti.detail}
           />
+          <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={ti.detail} />
           {state !== "paid" && (
             <>
-              <InvoiceShare url={url} email={invoice.client_email} messages={messages} state={state} t={ti.detail} />
               <ViewedNote doc={invoice} t={t.views} />
               <InvoiceReminders
                 id={invoice.id}

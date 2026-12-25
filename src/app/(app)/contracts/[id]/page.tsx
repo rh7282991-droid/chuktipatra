@@ -85,7 +85,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{c.llmFallback}</p>
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Document */}
         <div className="min-w-0">
           {contract.doc ? (

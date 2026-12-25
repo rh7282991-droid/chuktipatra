@@ -150,7 +150,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         })}
       </ol>
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <DesignedProposal proposal={proposal} branding={branding} />
 
         <aside className="space-y-5">

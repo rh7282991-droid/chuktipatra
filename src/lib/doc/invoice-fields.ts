@@ -39,6 +39,7 @@ export function invoiceData(invoice: Invoice, branding: Branding): InvoiceData {
     currency: invoice.currency,
     total: Number(invoice.total),
     charges: { ...sums, paid: isPartlyPaid(invoice) ? received(invoice) : 0, balance: balance(invoice) },
+    paidOn: state === "paid" && invoice.paid_at ? formatDate(invoice.paid_at) : undefined,
     fields: {
       invoice_no: invoiceRef(invoice.number),
       title: invoice.title,
