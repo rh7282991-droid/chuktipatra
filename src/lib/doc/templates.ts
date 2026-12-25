@@ -562,10 +562,10 @@ function bangla(ctx: TemplateContext): Doc {
   const band = { bleed: true, bg: p.band } as const;
   const flat = { ...band, padding: 0 } as const;
   const gold = "#ffc857";
-  const price = (part = 1) => (ctx.amount ? bnDigits(money(ctx, part)) : "[টাকার পরিমাণ]");
+  const price = (part = 1) => (ctx.amount ? bnDigits(money(ctx, part)) : "[কত টাকা]");
   const day =
     ctx.delivery === ""
-      ? "কাজ জমা দেওয়ার তারিখ কাজ শুরুর আগে দুই পক্ষ লিখিতভাবে ঠিক করবেন।"
+      ? "কাজ কবে জমা হবে, সেটা কাজ শুরুর আগে দুজনে মিলে লিখে ঠিক করে নেবেন।"
       : `কাজ জমা দেওয়ার শেষ দিন ${ctx.delivery ? bnDate(ctx.delivery) : "[জমার তারিখ]"}।`;
   const a = advance(ctx);
   const pay: [string, string][] =
@@ -586,14 +586,14 @@ function bangla(ctx: TemplateContext): Doc {
       spacer(10),
       columns(
         [
-          ["সেবাদাতা", ctx.freelancerName],
+          ["কাজ করবেন", ctx.freelancerName],
           ["ক্লায়েন্ট", ctx.clientName],
-          ["মোট মূল্য", price()],
+          ["মোট দাম", price()],
         ],
         p.accent,
         { bg: p.soft, padding: 18, radius: 14, bold: true, size: 17 },
       ),
-      text(`আজ ${bnDate(ctx.date)} তারিখে ${ctx.freelancerName} (এরপর "সেবাদাতা") এবং ${ctx.clientName} (এরপর "ক্লায়েন্ট") নিচের শর্তে এই চুক্তি করছেন।`, {
+      text(`আজ ${bnDate(ctx.date)} তারিখে ${ctx.freelancerName} (যিনি কাজ করবেন) আর ${ctx.clientName} (ক্লায়েন্ট) নিচের শর্তগুলোতে রাজি হয়ে এই চুক্তি করছেন।`, {
         size: 17,
         lineHeight: 1.7,
       }),
@@ -601,33 +601,40 @@ function bangla(ctx: TemplateContext): Doc {
         [
           [
             "কী কাজ হবে",
-            [checks(workList(ctx, ["[কী কাজ করবেন]", "[দ্বিতীয় কাজ]"]), p.band), text("এখানে লেখা নেই এমন কাজের দাম আলাদা করে ঠিক হবে।", { color: p.muted })],
+            [checks(workList(ctx, ["[কী কাজ করবেন]", "[দ্বিতীয় কাজ]"]), p.band), text("এখানে যে কাজ লেখা নেই, তার দাম আলাদা করে ঠিক হবে।", { color: p.muted })],
           ],
           [
-            "মূল্য ও পরিশোধ",
+            "দাম আর টাকা দেওয়া",
             [
               columns(pay, p.accent, { bg: p.soft, padding: 18, radius: 14, bold: true, size: 21, lineHeight: 1.35 }),
-              text("ইনভয়েস পাওয়ার ৭ দিনের মধ্যে টাকা দিতে হবে। টাকা আসতে দেরি হলে কাজ থেমে থাকবে, জমার তারিখও পেছাবে।"),
+              text("ইনভয়েস পাওয়ার ৭ দিনের মধ্যে টাকা দিতে হবে। টাকা আসতে দেরি হলে কাজ বন্ধ থাকবে, জমার তারিখও পিছিয়ে যাবে।"),
             ],
           ],
-          ["সময়", [text(`${day} ক্লায়েন্টের তথ্য বা মতামত আসতে যত দিন দেরি হবে, তারিখ তত দিন পেছাবে।`)]],
-          ["সংশোধন", [text("এই দামের মধ্যে ২ বার সংশোধন আছে। এর বেশি লাগলে আগে দাম ঠিক করে নেওয়া হবে।")]],
-          ["মালিকানা", [text("পুরো টাকা পরিশোধের পর কাজের মালিক ক্লায়েন্ট। সেবাদাতা নিজের পোর্টফোলিওতে কাজটা দেখাতে পারবেন, যদি না ক্লায়েন্ট লিখিতভাবে মানা করেন।")]],
-          ["গোপনীয়তা", [text("দুই পক্ষই একে অপরের গোপন তথ্য গোপন রাখবেন, কাজ শেষ হওয়ার পরেও।")]],
+          ["সময়", [text(`${day} ক্লায়েন্ট কোনো তথ্য বা মতামত দিতে যত দিন দেরি করবেন, তারিখও তত দিন পিছিয়ে যাবে।`)]],
+          ["রিভিশন", [text("এই দামের মধ্যে ২ বার রিভিশন আছে। এর বেশি লাগলে আগে দাম ঠিক করে নিতে হবে।")]],
+          [
+            "কাজের মালিক কে",
+            [
+              text(
+                `পুরো টাকা দেওয়া হয়ে গেলে কাজের মালিক ক্লায়েন্ট। ${ctx.freelancerName} নিজের পোর্টফোলিওতে কাজটা দেখাতে পারবেন, তবে ক্লায়েন্ট লিখে মানা করলে পারবেন না।`,
+              ),
+            ],
+          ],
+          ["গোপন তথ্য", [text("কেউ কারও গোপন তথ্য বাইরের কাউকে জানাবেন না, কাজ শেষ হওয়ার পরেও না।")]],
           [
             "চুক্তি বাতিল",
             [
               text(
-                "যেকোনো পক্ষ ৭ দিন আগে লিখিতভাবে জানিয়ে চুক্তি শেষ করতে পারবেন। সেই দিন পর্যন্ত হওয়া কাজের টাকা ক্লায়েন্ট দেবেন। কাজ শুরু হয়ে গেলে অগ্রিম ফেরত হবে না।",
+                "দুজনের যে কেউ ৭ দিন আগে লিখে জানিয়ে চুক্তি শেষ করতে পারবেন। সেই দিন পর্যন্ত যতটুকু কাজ হয়েছে, তার টাকা ক্লায়েন্ট দেবেন। কাজ শুরু হয়ে গেলে অ্যাডভান্স ফেরত দেওয়া হবে না।",
               ),
             ],
           ],
-          ["মতবিরোধ", [text("কোনো মতবিরোধ হলে আগে আলোচনা করে মেটানো হবে। এই চুক্তি বাংলাদেশের আইন অনুযায়ী চলবে।")]],
+          ["ঝামেলা হলে", [text("কোনো ঝামেলা হলে আগে দুজনে কথা বলে মেটানোর চেষ্টা করবেন। এই চুক্তি বাংলাদেশের আইন অনুযায়ী চলবে।")]],
         ],
         { accent: p.accent, ink: p.band, font: p.body, line: p.line, size: 20, num: (i) => bnDigits(String(i).padStart(2, "0")) },
       ),
       spacer(10),
-      signatures("সেবাদাতা", "ক্লায়েন্ট", { bg: p.soft, padding: 26, radius: 16 }),
+      signatures("যিনি কাজ করবেন", "ক্লায়েন্ট", { bg: p.soft, padding: 26, radius: 16 }),
     ],
   };
 }
@@ -660,11 +667,11 @@ export const TEMPLATES: TemplateMeta[] = [
   },
   {
     id: "minimal",
-    name: { bn: "মাসিক রিটেইনার", en: "Monthly retainer" },
-    desc: { bn: "কনসাল্টিং বা মাস চুক্তি", en: "Consulting, month by month" },
+    name: { bn: "মাসিক কাজ", en: "Monthly retainer" },
+    desc: { bn: "কনসাল্টিং বা মাসে মাসে কাজ", en: "Consulting, month by month" },
     monthly: true,
   },
-  { id: "bangla", name: { bn: "বাংলা চুক্তিপত্র", en: "Bangla agreement" }, desc: { bn: "জামদানি নকশা, পুরোটা বাংলায়", en: "Jamdani cover, all in Bangla" } },
+  { id: "bangla", name: { bn: "বাংলা চুক্তিপত্র", en: "Bangla agreement" }, desc: { bn: "জামদানি ডিজাইন, পুরোটা বাংলায়", en: "Jamdani cover, all in Bangla" } },
 ];
 
 export function isTemplateId(id: string): boolean {

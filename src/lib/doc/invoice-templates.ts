@@ -361,7 +361,7 @@ function bangla(ctx: InvoiceTemplateContext): Doc {
       spacer(18),
       columns(
         [
-          ["যাকে", "{{client_name}}\n{{client_email}}"],
+          ["কাকে", "{{client_name}}\n{{client_email}}"],
           ["কাজ", "{{title}}"],
           ["তারিখ", "{{issue_date}}"],
         ],
@@ -381,13 +381,13 @@ function bangla(ctx: InvoiceTemplateContext): Doc {
 const BUILDERS: Record<string, (ctx: InvoiceTemplateContext) => Doc> = { emerald, cobalt, midnight, minimal, royal, coral, creative, bangla };
 
 export const INVOICE_TEMPLATES: TemplateMeta[] = [
-  { id: "emerald", name: { bn: "এমারেল্ড", en: "Emerald" }, desc: { bn: "গাঢ় সবুজ, সোনালি টাকা", en: "Deep green, gold figures" } },
+  { id: "emerald", name: { bn: "এমারেল্ড", en: "Emerald" }, desc: { bn: "গাঢ় সবুজ, গোল্ডেন টাকা", en: "Deep green, gold figures" } },
   { id: "cobalt", name: { bn: "কোবাল্ট", en: "Cobalt" }, desc: { bn: "নীল কার্ডে বড় করে টাকা", en: "The money on one blue card" } },
-  { id: "midnight", name: { bn: "মিডনাইট", en: "Midnight" }, desc: { bn: "পুরো কালচে কাগজ, শ্যাম্পেন", en: "A dark sheet with champagne" } },
-  { id: "minimal", name: { bn: "মিনিমাল", en: "Minimal" }, desc: { bn: "সাদা-কালো, বিশাল হরফ", en: "Black and white, huge type" } },
-  { id: "royal", name: { bn: "রয়্যাল", en: "Royal" }, desc: { bn: "আইভরি কাগজ, মাঝখানে লেখা", en: "Ivory paper, centred" } },
-  { id: "coral", name: { bn: "কোরাল", en: "Coral" }, desc: { bn: "নিচে রঙিন পেমেন্ট ব্যান্ড", en: "Ends in a bold payment band" } },
-  { id: "creative", name: { bn: "ক্রিয়েটিভ", en: "Creative" }, desc: { bn: "বেগুনি-লেবু, নাম ধরে সম্ভাষণ", en: "Violet and lime, says hello" } },
+  { id: "midnight", name: { bn: "মিডনাইট", en: "Midnight" }, desc: { bn: "পুরো কালো পেজ, গোল্ডেন লেখা", en: "A dark sheet with champagne" } },
+  { id: "minimal", name: { bn: "মিনিমাল", en: "Minimal" }, desc: { bn: "সাদা-কালো, অনেক বড় লেখা", en: "Black and white, huge type" } },
+  { id: "royal", name: { bn: "রয়্যাল", en: "Royal" }, desc: { bn: "ক্রিম কালার, মাঝখানে লেখা", en: "Ivory paper, centred" } },
+  { id: "coral", name: { bn: "কোরাল", en: "Coral" }, desc: { bn: "নিচে রঙিন পেমেন্টের ঘর", en: "Ends in a bold payment band" } },
+  { id: "creative", name: { bn: "ক্রিয়েটিভ", en: "Creative" }, desc: { bn: "বেগুনি আর লেমন, ক্লায়েন্টের নাম দিয়ে শুরু", en: "Violet and lime, says hello" } },
   { id: "bangla", name: { bn: "বাংলা বিল", en: "Bangla bill" }, desc: { bn: "পুরোটা বাংলায় লেখা", en: "Written in Bangla" } },
 ];
 

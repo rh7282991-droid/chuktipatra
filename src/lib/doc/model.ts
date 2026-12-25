@@ -190,13 +190,13 @@ export interface InvoiceData {
 /** What the ready designs say while money is due, and once it has come in. */
 const PAID_WORDS: [string, string][] = [
   ["How to pay\n{{payment_info}}", "Payment received\nPaid in full on {{paid_on}}"],
-  ["কীভাবে টাকা পাঠাবেন\n{{payment_info}}", "পেমেন্ট পেয়েছি\nপুরো টাকা পরিশোধ হয়েছে: {{paid_on}}"],
+  ["কীভাবে টাকা পাঠাবেন\n{{payment_info}}", "পেমেন্ট পেয়েছি\nপুরো টাকা পেয়েছি: {{paid_on}}"],
   ["How to pay", "Payment received"],
   ["{{payment_info}}", "Paid in full on {{paid_on}}"],
-  ["দিতে হবে", "পরিশোধ হয়েছে"],
+  ["দিতে হবে", "টাকা পেয়েছি"],
   ["Total due", "Total paid"],
   ["Amount due", "Total paid"],
-  ["মোট দেয়", "মোট পরিশোধ"],
+  ["মোট দেয়", "মোট পেয়েছি"],
 ];
 
 const FIELD_RE = /\{\{\s*([a-z_]+)\s*\}\}/g;

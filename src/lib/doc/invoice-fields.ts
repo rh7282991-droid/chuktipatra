@@ -10,14 +10,14 @@ import type { Branding, Invoice } from "@/lib/types";
 
 export const INVOICE_FIELDS = [
   { key: "invoice_no", bn: "ইনভয়েস নম্বর", en: "Invoice number" },
-  { key: "title", bn: "ইনভয়েসের বিষয়", en: "Invoice subject" },
+  { key: "title", bn: "কীসের ইনভয়েস", en: "Invoice subject" },
   { key: "client_name", bn: "ক্লায়েন্টের নাম", en: "Client name" },
   { key: "client_email", bn: "ক্লায়েন্টের ইমেইল", en: "Client email" },
   { key: "issue_date", bn: "ইনভয়েসের তারিখ", en: "Invoice date" },
   { key: "due_date", bn: "শেষ দিন", en: "Due date" },
   { key: "total", bn: "মোট টাকা", en: "Total" },
   { key: "balance", bn: "এখনো বাকি টাকা", en: "Amount still due" },
-  { key: "amount_due", bn: "দিতে হবে (পেইড হলে মোট)", en: "Amount due (the total once paid)" },
+  { key: "amount_due", bn: "কত দিতে হবে (পেইড হলে মোট)", en: "Amount due (the total once paid)" },
   { key: "status", bn: "অবস্থা (Unpaid / Overdue / Paid)", en: "Status (Unpaid / Overdue / Paid)" },
   { key: "payment_info", bn: "কীভাবে টাকা পাঠাবে", en: "How to pay" },
   { key: "notes", bn: "নোট", en: "Note" },

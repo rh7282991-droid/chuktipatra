@@ -21,7 +21,7 @@ export const THEMES: Theme[] = [
   { id: "violet", name: { bn: "বেগুনি", en: "Violet" }, main: "#4a1fa3", pop: "#d8fb4b" },
   { id: "wine", name: { bn: "মেরুন", en: "Wine" }, main: "#8a1526", pop: "#ffc857" },
   { id: "rust", name: { bn: "কমলা", en: "Rust" }, main: "#b5380f", pop: "#ffdf9e" },
-  { id: "graphite", name: { bn: "কালচে", en: "Graphite" }, main: "#22262d", pop: "#f0c04c" },
+  { id: "graphite", name: { bn: "কালো", en: "Graphite" }, main: "#22262d", pop: "#f0c04c" },
 ];
 
 export interface FontPair {
@@ -32,12 +32,12 @@ export interface FontPair {
   body: FontId;
 }
 export const FONT_PAIRS: FontPair[] = [
-  { id: "modern", name: { bn: "আধুনিক", en: "Modern" }, script: "latin", display: "montserrat", body: "inter" },
-  { id: "classic", name: { bn: "অভিজাত", en: "Classic" }, script: "latin", display: "playfair-display", body: "inter" },
+  { id: "modern", name: { bn: "মডার্ন", en: "Modern" }, script: "latin", display: "montserrat", body: "inter" },
+  { id: "classic", name: { bn: "ক্লাসিক", en: "Classic" }, script: "latin", display: "playfair-display", body: "inter" },
   { id: "book", name: { bn: "বইয়ের মতো", en: "Bookish" }, script: "latin", display: "lora", body: "source-serif" },
   { id: "round", name: { bn: "গোলগাল", en: "Round" }, script: "latin", display: "poppins", body: "poppins" },
-  { id: "bn-clean", name: { bn: "পরিষ্কার", en: "Clean" }, script: "bengali", display: "hind-siliguri", body: "hind-siliguri" },
-  { id: "bn-classic", name: { bn: "অভিজাত", en: "Classic" }, script: "bengali", display: "tiro-bangla", body: "hind-siliguri" },
+  { id: "bn-clean", name: { bn: "সিম্পল", en: "Clean" }, script: "bengali", display: "hind-siliguri", body: "hind-siliguri" },
+  { id: "bn-classic", name: { bn: "ক্লাসিক", en: "Classic" }, script: "bengali", display: "tiro-bangla", body: "hind-siliguri" },
   { id: "bn-round", name: { bn: "গোলগাল", en: "Round" }, script: "bengali", display: "baloo-da-2", body: "hind-siliguri" },
 ];
 

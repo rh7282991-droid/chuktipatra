@@ -375,17 +375,17 @@ function creative(ctx: ProposalTemplateContext): Doc {
   };
 }
 
-/** 8. Bangla: জামদানি নকশার কভার, পুরোটা বাংলায়। */
+/** 8. Bangla: জামদানি কভার, পুরোটা বাংলায়। */
 function bangla(ctx: ProposalTemplateContext): Doc {
   const p: Palette = { ...PALETTES.bangla, band: "#8a1526", accent: "#a3172c", soft: "#fdf4ec", line: "#f0dfd6", ink: "#2a1517", muted: "#7d6163" };
   const band = { bleed: true, bg: p.band } as const;
   const flat = { ...band, padding: 0 } as const;
   const gold = "#ffc857";
   const plan: [string, string][] = [
-    ["শুরু", "কাজের সব খুঁটিনাটি ঠিক করব, দরকারি জিনিস আপনি পাঠাবেন।"],
-    ["প্রথম দেখা", "কাজের শুরুর দিকটা দেখে বলবেন কী বদলাতে হবে।"],
-    ["শেষ করা", "আপনার কথামতো বদলে কাজটা গুছিয়ে আনব।"],
-    ["হস্তান্তর", "আপনি পছন্দ করলে সব ফাইল বুঝিয়ে দেব।"],
+    ["শুরু", "কী কী লাগবে, দুজনে মিলে ঠিক করব। দরকারি জিনিসগুলো আপনি পাঠাবেন।"],
+    ["প্রথম ড্রাফট", "কিছুটা কাজ করে দেখাব, আপনি বলবেন কী বদলাতে হবে।"],
+    ["শেষ করা", "আপনি যা বলবেন সেভাবে বদলে কাজটা শেষ করব।"],
+    ["ফাইল দেওয়া", "আপনি পছন্দ করলে সব ফাইল বুঝিয়ে দেব।"],
   ];
   return {
     v: 1,
@@ -395,7 +395,7 @@ function bangla(ctx: ProposalTemplateContext): Doc {
       spacer(10, band),
       brand(ctx, { color: p.onBand, muted: "#f3cfd2", font: p.body, style: band }),
       spacer(16, band),
-      text("{{client_name}}-এর জন্য কাজের প্রস্তাব", { ...flat, size: 19, bold: true, color: gold }),
+      text("{{client_name}}-এর জন্য প্রপোজাল", { ...flat, size: 19, bold: true, color: gold }),
       heading("{{title}}", { ...flat, size: 54, font: p.display, bold: false, color: p.onBand, lineHeight: 1.25 }),
       spacer(26, band),
       spacer(12),
@@ -403,18 +403,18 @@ function bangla(ctx: ProposalTemplateContext): Doc {
         [
           ["মোট খরচ", "{{price}}"],
           ["কাজ শুরু করতে", "{{pay_first}}"],
-          ["যত দিন বৈধ", "{{valid_until}}"],
+          ["মেয়াদ", "{{valid_until}}"],
         ],
         p.accent,
         { bg: p.soft, padding: 20, radius: 14, bold: true, size: 18 },
       ),
       ...part(p, "প্রিয় {{client_name}},", [
-        text("আপনার কাজটা করার সুযোগ দেওয়ার জন্য ধন্যবাদ। কী কী পাবেন, কাজ কীভাবে এগোবে আর খরচ কত, সব নিচে লেখা আছে। কিছু পরিষ্কার না হলে নিশ্চিন্তে জিজ্ঞেস করবেন।", {
+        text("আপনার কাজটা করার সুযোগ দেওয়ার জন্য ধন্যবাদ। কী কী পাবেন, কাজ কীভাবে হবে আর খরচ কত, সব নিচে লেখা আছে। কিছু না বুঝলে জিজ্ঞেস করবেন।", {
           size: 17,
           lineHeight: 1.7,
         }),
       ]),
-      ...part(p, "কাজ যেভাবে এগোবে", [
+      ...part(p, "কাজ যেভাবে হবে", [
         checks(
           plan.map(([a, b]) => `${a}: ${b}`),
           p.band,
@@ -423,8 +423,8 @@ function bangla(ctx: ProposalTemplateContext): Doc {
       ]),
       ...block(p, "যা যা পাবেন", [items(p.band, { desc: "বিবরণ", amount: "টাকা", total: "মোট" }, { borderColor: p.line, padding: 14 }, "solid")]),
       split(p.accent, { bg: p.soft }, { first: "শুরুতে ({{advance_percent}})", last: "কাজ বুঝে পেয়ে" }),
-      ...part(p, "সাথে থাকছে", [checks(["দুইবার সংশোধন", "কাজের নিয়মিত খবর", "সব ফাইনাল ফাইল"], p.band)]),
-      ...part(p, "পরের ধাপ", [text("পছন্দ হলে নিচের Accept বাটন চাপুন, তাহলেই কাজ শুরু করা যাবে। আগে কিছু বদলাতে চাইলে জানাবেন।")]),
+      ...part(p, "সাথে থাকছে", [checks(["দুইবার রিভিশন", "কাজ কতদূর হলো, নিয়মিত জানাব", "সব ফাইনাল ফাইল"], p.band)]),
+      ...part(p, "এরপর কী করবেন", [text("পছন্দ হলে নিচের Accept বাটনে চাপ দিন, তাহলেই কাজ শুরু করা যাবে। তার আগে কিছু বদলাতে চাইলে জানাবেন।")]),
       ...footerBand(p, "{{from_name}}   ·   {{from_phone}}   ·   {{from_email}}"),
     ],
   };
@@ -433,14 +433,14 @@ function bangla(ctx: ProposalTemplateContext): Doc {
 const BUILDERS: Record<string, (ctx: ProposalTemplateContext) => Doc> = { emerald, cobalt, midnight, ivory, mono, coral, creative, bangla };
 
 export const PROPOSAL_TEMPLATES: TemplateMeta[] = [
-  { id: "emerald", name: { bn: "এমারেল্ড", en: "Emerald" }, desc: { bn: "সবুজ কভারে সোনালি ঢেউ", en: "Gold lines on deep green" } },
-  { id: "cobalt", name: { bn: "কোবাল্ট", en: "Cobalt" }, desc: { bn: "বড় নীল শিরোনাম, আধুনিক", en: "Huge blue type, modern" } },
-  { id: "midnight", name: { bn: "মিডনাইট", en: "Midnight" }, desc: { bn: "কালচে কাগজ, বড় প্রজেক্টের জন্য", en: "A dark sheet for big projects" } },
-  { id: "ivory", name: { bn: "আইভরি", en: "Ivory" }, desc: { bn: "ক্রিম কাগজ, ম্যাগাজিনের মতো", en: "Warm paper, like a magazine" } },
-  { id: "mono", name: { bn: "সুইস", en: "Swiss" }, desc: { bn: "সাদা-কালো-লাল, বিশাল হরফ", en: "Black, white and one red" } },
-  { id: "coral", name: { bn: "কোরাল", en: "Coral" }, desc: { bn: "উষ্ণ, নাম ধরে শুরু", en: "Warm, greets the client" } },
-  { id: "creative", name: { bn: "ক্রিয়েটিভ", en: "Creative" }, desc: { bn: "বেগুনি-লেবু, ডিজাইনারদের জন্য", en: "Violet and lime, for creators" } },
-  { id: "bangla", name: { bn: "বাংলা প্রস্তাব", en: "Bangla proposal" }, desc: { bn: "জামদানি নকশা, পুরোটা বাংলায়", en: "Jamdani cover, all in Bangla" } },
+  { id: "emerald", name: { bn: "এমারেল্ড", en: "Emerald" }, desc: { bn: "সবুজ কভারে গোল্ডেন ঢেউ", en: "Gold lines on deep green" } },
+  { id: "cobalt", name: { bn: "কোবাল্ট", en: "Cobalt" }, desc: { bn: "বড় নীল হেডিং, মডার্ন", en: "Huge blue type, modern" } },
+  { id: "midnight", name: { bn: "মিডনাইট", en: "Midnight" }, desc: { bn: "কালো পেজ, বড় প্রজেক্টের জন্য", en: "A dark sheet for big projects" } },
+  { id: "ivory", name: { bn: "আইভরি", en: "Ivory" }, desc: { bn: "ক্রিম কালার, ম্যাগাজিনের মতো", en: "Warm paper, like a magazine" } },
+  { id: "mono", name: { bn: "সুইস", en: "Swiss" }, desc: { bn: "সাদা-কালো-লাল, অনেক বড় লেখা", en: "Black, white and one red" } },
+  { id: "coral", name: { bn: "কোরাল", en: "Coral" }, desc: { bn: "কোরাল কালার, ক্লায়েন্টের নাম দিয়ে শুরু", en: "Warm, greets the client" } },
+  { id: "creative", name: { bn: "ক্রিয়েটিভ", en: "Creative" }, desc: { bn: "বেগুনি আর লেমন, ডিজাইনারদের জন্য", en: "Violet and lime, for creators" } },
+  { id: "bangla", name: { bn: "বাংলা প্রপোজাল", en: "Bangla proposal" }, desc: { bn: "জামদানি ডিজাইন, পুরোটা বাংলায়", en: "Jamdani cover, all in Bangla" } },
 ];
 
 export function isProposalTemplateId(id: string): boolean {
