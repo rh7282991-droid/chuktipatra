@@ -3,31 +3,60 @@
  * templates and by the design guide Claude reads through MCP. Everything here
  * is ordinary blocks, so the result stays fully editable in the designer.
  */
-import { uid, type Block, type BlockStyle, type FontId, type ImageBlock, type ItemsBlock, type LeafBlock, type RowBlock, type VAlign } from "@/lib/doc/model";
+import { uid, type ArtBlock, type ArtPattern, type Block, type BlockStyle, type FontId, type ImageBlock, type ItemsBlock, type LeafBlock, type RowBlock, type VAlign } from "@/lib/doc/model";
 
 export const heading = (text: string, style: BlockStyle = {}): LeafBlock => ({ id: uid(), type: "heading", text, style: { bold: true, lineHeight: 1.2, ...style } });
 export const text = (t: string, style: BlockStyle = {}): LeafBlock => ({ id: uid(), type: "text", text: t, style: { lineHeight: 1.6, ...style } });
-export const list = (items: string[], ordered = false, style: BlockStyle = {}): Block => ({
+export const list = (items: string[], ordered = false, style: BlockStyle = {}): LeafBlock => ({
   id: uid(),
   type: "list",
   items,
   ordered,
   style: { lineHeight: 1.6, ...style },
 });
+/** Points with a tick (or a filled number) in the accent colour. */
+export const checks = (items: string[], accent: string, ordered = false, style: BlockStyle = {}): LeafBlock => ({
+  id: uid(),
+  type: "list",
+  items,
+  ordered,
+  look: "check",
+  accent,
+  style: { lineHeight: 1.6, ...style },
+});
+/** Rows with only a hairline between them. */
+export const lines = (rows: [string, string][], line: string, style: BlockStyle = {}): LeafBlock => ({
+  id: uid(),
+  type: "table",
+  rows,
+  look: "lines",
+  style: { borderColor: line, padding: 12, lineHeight: 1.5, ...style },
+});
+/** A strip of cover art across the page. */
+export const art = (pattern: ArtPattern, height: number, colors: { a: string; b: string; bg: string }, style: BlockStyle = {}): ArtBlock => ({
+  id: uid(),
+  type: "art",
+  pattern,
+  height,
+  accent: colors.b,
+  style: { bleed: true, color: colors.a, bg: colors.bg, ...style },
+});
+/** Small spaced capitals above something bigger. */
+export const label = (t: string, color: string, style: BlockStyle = {}) => text(t, { size: 11, bold: true, uppercase: true, letterSpacing: 2, color, ...style });
 export const table = (rows: [string, string][], style: BlockStyle = {}): Block => ({
   id: uid(),
   type: "table",
   rows,
   style: { borderWidth: 0, padding: 8, ...style },
 });
-export const divider = (color = "#e5e7eb", width = 100, thickness = 1, lineStyle: "solid" | "dashed" | "dotted" = "solid"): Block => ({
+export const divider = (color = "#e5e7eb", width = 100, thickness = 1, lineStyle: "solid" | "dashed" | "dotted" = "solid"): LeafBlock => ({
   id: uid(),
   type: "divider",
   lineStyle,
   width,
   style: { color, borderWidth: thickness },
 });
-export const spacer = (height = 16, style: BlockStyle = {}): Block => ({ id: uid(), type: "spacer", height, style });
+export const spacer = (height = 16, style: BlockStyle = {}): LeafBlock => ({ id: uid(), type: "spacer", height, style });
 export const columns = (cells: [string, string][], accent: string, style: BlockStyle = {}): LeafBlock => ({
   id: uid(),
   type: "columns",

@@ -73,7 +73,9 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
         </div>
       </div>
 
-      <DesignedProposal proposal={proposal} branding={branding} />
+      <div className="paper-fit">
+        <DesignedProposal proposal={proposal} branding={branding} />
+      </div>
 
       {state === "sent" && <ProposalRespond token={token} hasContract={Boolean(contract && contract.status !== "draft")} t={tp} />}
 

@@ -29,6 +29,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
       <InvoiceForm
         t={t.invoices}
         tStart={t.builder.start}
+        tl={t.builder.whole}
         lang={lang}
         contracts={[]}
         clients={[]}

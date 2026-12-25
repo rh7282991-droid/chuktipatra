@@ -418,6 +418,9 @@ export function createChuktipatraServer(ownerId: string) {
           currency,
           date: dateLabel(),
           logo: branding.logo,
+          work: items.map((i) => i.description),
+          delivery: "",
+          advance: args.advance_percent ?? 50,
         });
         if (doc) {
           const made = await insertDesignedContract(db, ownerId, {

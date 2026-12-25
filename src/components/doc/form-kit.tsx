@@ -2,25 +2,14 @@
 
 /**
  * Shared building blocks for the "new proposal / contract / invoice" forms:
- * steps that tick themselves off, a line-items table, a one-line design choice
- * that opens the gallery on demand, and the pocket on the right where the
- * paper takes shape while the form is filled in.
+ * steps that tick themselves off, a line-items table, and the total with the
+ * button at the end.
  */
 
-import { useDeferredValue, useState, type ReactNode } from "react";
-import { DocView, type SignatureNames } from "@/components/doc/doc-view";
-import { TemplatePicker, type SavedTemplate } from "@/components/doc/template-picker";
+import type { ReactNode } from "react";
 import { IconCheck, IconPlus, IconTrash } from "@/components/icons";
-import { INVOICE_TEMPLATES } from "@/lib/doc/invoice-templates";
-import { PAGE_WIDTH, type Doc, type DocKind, type InvoiceData } from "@/lib/doc/model";
-import { PROPOSAL_TEMPLATES } from "@/lib/doc/proposal-templates";
-import { TEMPLATES } from "@/lib/doc/templates";
 import { shortMoney } from "@/lib/format";
-import type { Dict, Lang } from "@/lib/i18n";
 import type { Currency } from "@/lib/types";
-
-/** The two columns of a form page: the steps, and the pocket beside them. */
-export const FORM_GRID = "grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
 
 /** One part of the form. Its number turns into a tick once the part is filled in. */
 export function Step({
@@ -61,81 +50,6 @@ export const chip = (on: boolean) =>
   `h-11 rounded-lg px-4 text-sm font-semibold tabular-nums transition-colors ${
     on ? "bg-brand-800 text-white" : "bg-white text-slate-700 ring-1 ring-inset ring-slate-300/80 hover:bg-brand-50 hover:ring-brand-300"
   }`;
-
-/** A real document, shrunk to the given width. */
-export function MiniPaper({ doc, data, names, stamp, width }: Paper & { width: number }) {
-  return (
-    <div inert aria-hidden style={{ width }} className="overflow-hidden">
-      <div className="relative" style={{ width: PAGE_WIDTH, transform: `scale(${width / PAGE_WIDTH})`, transformOrigin: "top left" }}>
-        <DocView doc={doc} data={data} names={names} className="" />
-        {stamp}
-      </div>
-    </div>
-  );
-}
-
-/** The selected design in one line; the full gallery only when asked for. */
-export function DesignChoice({
-  value,
-  onChange,
-  kind,
-  lang,
-  t,
-  mine,
-  paper,
-}: {
-  value: string;
-  onChange: (id: string) => void;
-  kind: DocKind;
-  lang: Lang;
-  t: Dict["builder"]["start"];
-  mine: SavedTemplate[];
-  /** The chosen design, for the small picture of it. */
-  paper: Paper;
-}) {
-  const [open, setOpen] = useState(false);
-  const metas = kind === "invoice" ? INVOICE_TEMPLATES : kind === "proposal" ? PROPOSAL_TEMPLATES : TEMPLATES;
-  const name =
-    value === "blank"
-      ? t.blank
-      : value.startsWith("u:")
-        ? (mine.find((m) => `u:${m.id}` === value)?.name ?? "")
-        : (metas.find((m) => m.id === value)?.name[lang] ?? "");
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="h-20 w-16 shrink-0 overflow-hidden rounded-md bg-white ring-1 ring-slate-900/10">
-            <MiniPaper {...paper} width={64} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] text-slate-500">{t.designPicked}</p>
-            <p className="mt-0.5 truncate font-display text-base font-bold text-ink">{name}</p>
-          </div>
-        </div>
-        <button type="button" onClick={() => setOpen((v) => !v)} className="btn-secondary h-11 py-0">
-          {open ? t.designClose : t.designChange}
-        </button>
-      </div>
-      {open && (
-        <div className="mt-5 border-t border-line pt-5">
-          <TemplatePicker
-            value={value}
-            onChange={(id) => {
-              onChange(id);
-              setOpen(false);
-            }}
-            lang={lang}
-            t={{ ...t, templateHint: t.designLater }}
-            mine={mine}
-            kind={kind}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function CurrencyToggle({ value, onChange, label }: { value: Currency; onChange: (c: Currency) => void; label: string }) {
   return (
@@ -308,79 +222,6 @@ export function MoreOptions({ title, hint, children }: { title: string; hint: st
       </summary>
       <div className="space-y-5 border-t border-line px-5 py-6 sm:px-7">{children}</div>
     </details>
-  );
-}
-
-/** What a document looks like right now. */
-export interface Paper {
-  doc: Doc;
-  data?: InvoiceData | null;
-  names: SignatureNames;
-  /** Lies over the corner of the paper, like "PAID". */
-  stamp?: ReactNode;
-}
-
-/**
- * The pocket on the right: the real paper, filling in as the form does, stands
- * in it with the total and the button on the front.
- */
-export function PaperPocket({
-  paper,
-  totalLabel,
-  total,
-  rows,
-  note,
-  error,
-  submit,
-  disabled,
-  disabledHint,
-}: {
-  paper: Paper;
-  totalLabel: string;
-  total: string;
-  rows: { label: ReactNode; value: ReactNode }[];
-  /** One line on what happens after the button. */
-  note: string;
-  error?: string;
-  submit: ReactNode;
-  disabled: boolean;
-  disabledHint?: string;
-}) {
-  // Typing stays quick: the paper catches up a moment later.
-  const shown = useDeferredValue(paper);
-  return (
-    <aside className="overflow-hidden rounded-2xl bg-brand-800 text-white shadow-paper lg:sticky lg:top-7">
-      {/* As much of the paper as the window has room for. */}
-      <div className="hidden h-[clamp(8rem,calc(100vh-27rem),25rem)] justify-center overflow-hidden px-6 pt-6 lg:flex">
-        <div className="h-[30rem] shrink-0 overflow-hidden rounded-t-md bg-white shadow-[0_12px_30px_-8px_rgb(5_36_28/0.7)]">
-          <MiniPaper {...shown} width={272} />
-        </div>
-      </div>
-      <div className="relative bg-brand-900 px-6 pt-5 pb-6 lg:shadow-[0_-10px_24px_-6px_rgb(5_36_28/0.55)]">
-        <p className="text-[13px] font-medium text-brand-100">{totalLabel}</p>
-        <p className="mt-1.5 truncate font-display text-[2rem] leading-tight font-bold tabular-nums">{total}</p>
-        <dl className="mt-3 space-y-1.5 text-sm">
-          {rows.map((r, i) => (
-            <div key={i} className="flex justify-between gap-4">
-              <dt className="shrink-0 text-brand-100">{r.label}</dt>
-              <dd className="min-w-0 truncate text-right font-semibold tabular-nums">{r.value}</dd>
-            </div>
-          ))}
-        </dl>
-        {error && (
-          <p role="alert" className="mt-4 rounded-lg bg-seal-50 px-3 py-2 text-[13px] font-medium text-seal-700">
-            {error}
-          </p>
-        )}
-        <button
-          disabled={disabled}
-          className="btn mt-5 w-full bg-white py-3 text-base text-brand-900 hover:bg-brand-100 focus-visible:outline-white disabled:bg-brand-800 disabled:text-brand-200 disabled:opacity-100"
-        >
-          {submit}
-        </button>
-        <p className="mt-3 text-center text-[13px] text-pretty text-brand-100">{disabled && disabledHint ? disabledHint : note}</p>
-      </div>
-    </aside>
   );
 }
 

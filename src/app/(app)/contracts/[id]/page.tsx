@@ -98,11 +98,13 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
                   </Link>
                 </div>
               )}
-              <DocView
-                doc={contract.doc}
-                signatures={signatures}
-                names={{ left: branding.full_name, right: contract.client_name }}
-              />
+              <div className="paper-fit">
+                <DocView
+                  doc={contract.doc}
+                  signatures={signatures}
+                  names={{ left: branding.full_name, right: contract.client_name }}
+                />
+              </div>
             </div>
           ) : contract.status === "draft" ? (
             <ContractEditor contract={contract} branding={branding} t={c} />

@@ -8,9 +8,10 @@ import { insertDesignedContract } from "@/lib/contracts-store";
 import { findOrCreateClient, logActivity, str } from "@/lib/crm";
 import { buildProposalTemplate, isProposalTemplateId } from "@/lib/doc/proposal-templates";
 import { emptyDoc, type Doc } from "@/lib/doc/model";
+import { applyLook } from "@/lib/doc/restyle";
 import { parseDoc, validateDoc } from "@/lib/doc/schema";
 import { buildTemplate, isTemplateId } from "@/lib/doc/templates";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { cleanItems, isIsoDate, itemsTotal, todayISO } from "@/lib/invoices";
 import { createAdvanceInvoice } from "@/lib/proposal-flow";
@@ -85,7 +86,9 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
 
   const branding = await getBranding(supabase, user.id, user.email ?? "");
 
-  // The proposal's design.
+  // The proposal's design. The colours and lettering go on its ready-made agreement too.
+  const look = { theme: str(formData, "theme", 20), fonts: str(formData, "fonts", 20) };
+  const delivery = str(formData, "delivery", 10);
   const templateId = str(formData, "template", 60) || "emerald";
   let doc: Doc;
   if (templateId.startsWith("u:")) {
@@ -93,7 +96,8 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
     if (!saved) return { error: t.errors.templateMissing };
     doc = saved;
   } else {
-    doc = buildProposalTemplate(templateId, { logo: branding.logo }) ?? emptyDoc("proposal");
+    const built = buildProposalTemplate(templateId, { logo: branding.logo });
+    doc = built ? applyLook(built, look) : emptyDoc("proposal");
   }
 
   // The agreement the client signs after accepting (optional).
@@ -103,15 +107,19 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
     contractDoc = await savedTemplate(supabase, contractTemplate.slice(2), "contract");
     if (!contractDoc) return { error: t.errors.templateMissing };
   } else if (isTemplateId(contractTemplate)) {
-    contractDoc = buildTemplate(contractTemplate, {
+    const built = buildTemplate(contractTemplate, {
       title,
       clientName,
       freelancerName: branding.business_name || branding.full_name || "Freelancer",
       amount: itemsTotal(items) || null,
       currency,
-      date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+      date: formatDate(todayISO()),
       logo: branding.logo,
+      work: items.map((i) => i.description),
+      delivery: isIsoDate(delivery) ? formatDate(delivery) : "",
+      advance,
     });
+    contractDoc = built && applyLook(built, look);
   } else if (contractTemplate === "blank") {
     contractDoc = emptyDoc("contract");
   }

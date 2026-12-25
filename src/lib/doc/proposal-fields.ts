@@ -4,7 +4,7 @@
  * template) works for every proposal.
  */
 import type { InvoiceData } from "@/lib/doc/model";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, shortMoney } from "@/lib/format";
 import { dhakaDate } from "@/lib/invoices";
 import { advanceAmount } from "@/lib/proposals";
 import type { Branding, Proposal } from "@/lib/types";
@@ -19,6 +19,9 @@ export const PROPOSAL_FIELDS = [
   { key: "advance_percent", bn: "অগ্রিম %", en: "Advance %" },
   { key: "advance", bn: "অগ্রিম টাকা", en: "Advance amount" },
   { key: "balance", bn: "বাকি টাকা", en: "Balance" },
+  { key: "price", bn: "মোট দাম (ছোট করে)", en: "Total price, short" },
+  { key: "pay_first", bn: "অগ্রিম টাকা (ছোট করে)", en: "Advance amount, short" },
+  { key: "pay_last", bn: "বাকি টাকা (ছোট করে)", en: "Balance, short" },
   { key: "from_name", bn: "আপনার নাম/ব্যবসা", en: "Your name / business" },
   { key: "from_email", bn: "আপনার ইমেইল", en: "Your email" },
   { key: "from_phone", bn: "আপনার ফোন", en: "Your phone" },
@@ -30,6 +33,7 @@ export const PROPOSAL_FIELDS = [
 export function proposalData(p: Proposal, branding: Branding): InvoiceData {
   const total = Number(p.total);
   const advance = advanceAmount(total, p.advance_percent);
+  const balance = Math.round((total - advance) * 100) / 100;
   const fromName = branding.business_name.trim() || branding.full_name.trim() || branding.email;
   return {
     items: p.items,
@@ -44,7 +48,11 @@ export function proposalData(p: Proposal, branding: Branding): InvoiceData {
       total: formatMoney(total, p.currency),
       advance_percent: `${p.advance_percent}%`,
       advance: formatMoney(advance, p.currency),
-      balance: formatMoney(Math.round((total - advance) * 100) / 100, p.currency),
+      balance: formatMoney(balance, p.currency),
+      // For big figures: "৳45,000".
+      price: shortMoney(total, p.currency),
+      pay_first: shortMoney(advance, p.currency),
+      pay_last: shortMoney(balance, p.currency),
       from_name: fromName,
       from_email: branding.email,
       from_phone: branding.phone,
@@ -75,6 +83,9 @@ export function sampleProposalData(): InvoiceData {
       advance_percent: "50%",
       advance: formatMoney(35000, "BDT"),
       balance: formatMoney(35000, "BDT"),
+      price: shortMoney(70000, "BDT"),
+      pay_first: shortMoney(35000, "BDT"),
+      pay_last: shortMoney(35000, "BDT"),
       from_name: "Your Studio",
       from_email: "you@email.com",
       from_phone: "+880 1XXX-XXXXXX",

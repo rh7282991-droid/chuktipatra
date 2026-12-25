@@ -8,9 +8,12 @@ import { insertDesignedContract } from "@/lib/contracts-store";
 import { getBranding } from "@/lib/branding";
 import { buildTemplate, isTemplateId } from "@/lib/doc/templates";
 import { findOrCreateClient, logActivity } from "@/lib/crm";
-import { docPlainText, emptyDoc } from "@/lib/doc/model";
+import { countBlanks, docPlainText, emptyDoc } from "@/lib/doc/model";
+import { applyLook } from "@/lib/doc/restyle";
 import { parseDoc, validateDoc } from "@/lib/doc/schema";
+import { formatDate } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
+import { isIsoDate, todayISO } from "@/lib/invoices";
 import { fillContract } from "@/lib/contract/fill";
 import { TEMPLATE_VERSION } from "@/lib/contract/template";
 import { parseContractForm } from "@/lib/contract/validation";
@@ -141,6 +144,8 @@ export async function createDesignedContract(_prev: FormState, formData: FormDat
 
   const templateId = String(formData.get("template") ?? "blank");
   let doc = emptyDoc();
+  /** Nothing left to write: it can be read and sent straight away. */
+  let finished = false;
   if (templateId.startsWith("u:")) {
     // One of the user's own saved templates (RLS keeps it to their own).
     const { data: saved } = await supabase
@@ -153,16 +158,28 @@ export async function createDesignedContract(_prev: FormState, formData: FormDat
     doc = parsed.doc;
   } else if (isTemplateId(templateId)) {
     const branding = await getBranding(supabase, user.id, user.email ?? "");
-    doc =
-      buildTemplate(templateId, {
-        title,
-        clientName,
-        freelancerName: branding.business_name || branding.full_name || "Freelancer",
-        amount: amount || null,
-        currency,
-        date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
-        logo: branding.logo,
-      }) ?? doc;
+    const day = String(formData.get("delivery") ?? "");
+    const advance = Number(formData.get("advance") ?? 50);
+    const built = buildTemplate(templateId, {
+      title,
+      clientName,
+      freelancerName: branding.business_name || branding.full_name || "Freelancer",
+      amount: amount || null,
+      currency,
+      date: formatDate(todayISO()),
+      logo: branding.logo,
+      work: String(formData.get("work") ?? "")
+        .split("\n")
+        .map((w) => w.trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 50),
+      delivery: isIsoDate(day) ? formatDate(day) : undefined,
+      advance: Number.isFinite(advance) ? advance : 50,
+    });
+    if (built) {
+      doc = applyLook(built, { theme: String(formData.get("theme") ?? ""), fonts: String(formData.get("fonts") ?? "") });
+      finished = countBlanks(doc) === 0;
+    }
   }
 
   const result = await insertDesignedContract(supabase, user.id, {
@@ -177,7 +194,7 @@ export async function createDesignedContract(_prev: FormState, formData: FormDat
   if ("error" in result) return { error: t.errors.generic };
 
   revalidatePath("/dashboard");
-  redirect(`/contracts/${result.id}/design`);
+  redirect(`/contracts/${result.id}${finished ? "" : "/design"}`);
 }
 
 /** Autosave from the designer (drafts only). */

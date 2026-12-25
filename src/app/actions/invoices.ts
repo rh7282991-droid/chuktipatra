@@ -11,6 +11,7 @@ import { deliverReminder } from "@/lib/reminders";
 import { insertInvoice } from "@/lib/invoices-store";
 import { createClient } from "@/lib/supabase/server";
 import { buildInvoiceTemplate, isInvoiceTemplateId } from "@/lib/doc/invoice-templates";
+import { applyLook } from "@/lib/doc/restyle";
 import { emptyDoc, type Doc } from "@/lib/doc/model";
 import { parseDoc, validateDoc } from "@/lib/doc/schema";
 import type { Currency, Invoice, InvoiceItem } from "@/lib/types";
@@ -168,7 +169,8 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     doc = parsed.doc;
   } else if (isInvoiceTemplateId(templateId)) {
     const branding = await getBranding(supabase, user.id, user.email ?? "");
-    doc = buildInvoiceTemplate(templateId, { logo: branding.logo });
+    const built = buildInvoiceTemplate(templateId, { logo: branding.logo });
+    doc = built && applyLook(built, { theme: str(formData, "theme", 20), fonts: str(formData, "fonts", 20) });
   } else {
     doc = emptyDoc("invoice");
   }

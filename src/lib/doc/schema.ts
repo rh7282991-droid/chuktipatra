@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FONT_IDS, ITEMS_LOOKS, type Doc, type DocKind } from "@/lib/doc/model";
+import { ART_PATTERNS, FONT_IDS, ITEMS_LOOKS, LIST_LOOKS, TABLE_LOOKS, type Doc, type DocKind } from "@/lib/doc/model";
 
 const color = z.string().regex(/^(#[0-9a-fA-F]{6}|transparent)$/);
 const text = (max: number) => z.string().max(max);
@@ -21,7 +21,7 @@ const style = z
     borderWidth: num(0, 12).optional(),
     borderColor: color.optional(),
     lineHeight: num(0.8, 3).optional(),
-    letterSpacing: num(-5, 30).optional(),
+    letterSpacing: num(-10, 30).optional(),
     bleed: z.boolean().optional(),
     borderSide: z.enum(["all", "left", "top", "bottom"]).optional(),
   })
@@ -38,8 +38,19 @@ const image = z
 const leafBlocks = [
   z.object({ id, style, type: z.literal("heading"), text: text(2000) }).strict(),
   z.object({ id, style, type: z.literal("text"), text: text(20000) }).strict(),
-  z.object({ id, style, type: z.literal("list"), items: z.array(text(2000)).max(200), ordered: z.boolean() }).strict(),
-  z.object({ id, style, type: z.literal("table"), rows: z.array(z.tuple([text(500), text(4000)])).max(200) }).strict(),
+  z
+    .object({
+      id,
+      style,
+      type: z.literal("list"),
+      items: z.array(text(2000)).max(200),
+      ordered: z.boolean(),
+      look: z.enum(LIST_LOOKS).optional(),
+      accent: color.optional(),
+    })
+    .strict(),
+  z.object({ id, style, type: z.literal("table"), rows: z.array(z.tuple([text(500), text(4000)])).max(200), look: z.enum(TABLE_LOOKS).optional() }).strict(),
+  z.object({ id, style, type: z.literal("art"), pattern: z.enum(ART_PATTERNS), height: num(20, 700), accent: color }).strict(),
   z.object({ id, style, type: z.literal("image"), src: image, width: num(5, 100) }).strict(),
   z
     .object({ id, style, type: z.literal("divider"), lineStyle: z.enum(["solid", "dashed", "dotted"]), width: num(5, 100) })

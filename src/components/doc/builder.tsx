@@ -8,13 +8,14 @@ import { saveDoc } from "@/app/actions/contracts";
 import { saveInvoiceDoc } from "@/app/actions/invoices";
 import { saveProposalDoc } from "@/app/actions/proposals";
 import { saveAsTemplate } from "@/app/actions/templates";
-import { bleedCss, BlockView, blockCss, colCss, rowCss, ColumnsView, DividerView, ImageView, ItemsView, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
+import { ArtView, bleedCss, BlockView, blockCss, cellCss, colCss, rowCss, ColumnsView, DividerView, ImageView, ItemsView, ListTick, pageCss, SignaturesView, type SignatureNames } from "@/components/doc/doc-view";
 import { Editable, FieldChipsContext, type EditableHandle, type FieldChips } from "@/components/doc/editable";
 import { BlockInspector, PageInspector } from "@/components/doc/inspector";
 import { BackLink } from "@/components/crm-ui";
 import { IconPen, IconTrash } from "@/components/icons";
 import { INVOICE_FIELDS } from "@/lib/doc/invoice-fields";
 import { PROPOSAL_FIELDS } from "@/lib/doc/proposal-fields";
+import { applyLook, docScript, NO_LOOK, type Look } from "@/lib/doc/restyle";
 import {
   hasLiveData,
   newBlock,
@@ -49,6 +50,7 @@ const PALETTE: { type: BlockType | "logo"; icon: ReactNode }[] = [
   { type: "columns", icon: <span className="text-base">▥</span> },
   { type: "image", icon: <span className="text-base">🖼</span> },
   { type: "logo", icon: <span className="text-base">◆</span> },
+  { type: "art", icon: <span className="text-base">◐</span> },
   { type: "divider", icon: <span className="text-base">—</span> },
   { type: "spacer", icon: <span className="text-base">↕</span> },
 ];
@@ -198,6 +200,16 @@ export function DocBuilder({
       `style-${bid}-${Object.keys(s).join()}`,
     );
   const patchPage = (p: Partial<PageStyle>) => update((d) => ({ ...d, page: { ...d.page, ...p } }), `page-${Object.keys(p).join()}`);
+
+  // Trying colours one after another always starts from the document as it was before the first try.
+  const tried = useRef<{ base: Doc; shown: Doc; look: Look } | null>(null);
+  const look = tried.current?.shown === doc ? tried.current.look : NO_LOOK;
+  const restyle = (next: Look) => {
+    const base = tried.current?.shown === doc ? tried.current.base : doc;
+    const shown = applyLook(base, next);
+    tried.current = { base, shown, look: next };
+    update(() => shown, "look");
+  };
 
   const select = (bid: string | null) => {
     setSelected(bid);
@@ -591,7 +603,7 @@ export function DocBuilder({
                 )}
               </>
             ) : (
-              <PageInspector page={doc.page} onChange={patchPage} t={t} />
+              <PageInspector page={doc.page} onChange={patchPage} t={t} look={look} onLook={restyle} script={docScript(doc)} lang={lang} />
             )}
           </aside>
         )}
@@ -929,12 +941,16 @@ function EditBlock({
       const setItems = (next: string[], key = `items-${block.id}`) => patch({ items: next } as Partial<Block>, key);
       return (
         <div style={css}>
-          <ol className="space-y-1">
+          <ol className={block.look === "check" ? "space-y-2.5" : "space-y-1"}>
             {items.map((it, i) => (
               <li key={i} className="flex gap-2.5">
-                <span className="shrink-0 select-none tabular-nums" style={{ minWidth: block.ordered ? "1.4em" : "0.8em" }}>
-                  {block.ordered ? `${i + 1}.` : "•"}
-                </span>
+                {block.look === "check" ? (
+                  <ListTick block={block} i={i} />
+                ) : (
+                  <span className="shrink-0 select-none tabular-nums" style={{ minWidth: block.ordered ? "1.4em" : "0.8em" }}>
+                    {block.ordered ? `${i + 1}.` : "•"}
+                  </span>
+                )}
                 <Editable
                   ref={reg(`${block.id}:${i}`)}
                   className="flex-1"
@@ -965,10 +981,7 @@ function EditBlock({
 
     case "table": {
       const rows = block.rows;
-      const s = block.style;
-      const border = `${s.borderWidth ?? 0}px solid ${s.borderColor ?? "#d1d5db"}`;
-      const cell = { border, padding: s.padding ?? 8, verticalAlign: "top" as const };
-      const { padding: _p, borderWidth: _b, ...rest } = s;
+      const { padding: _p, borderWidth: _b, ...rest } = block.style;
       const setRows = (next: [string, string][], key = `rows-${block.id}`) => patch({ rows: next } as Partial<Block>, key);
       return (
         <div>
@@ -977,7 +990,7 @@ function EditBlock({
               {rows.map(([k, v], i) => (
                 <tr key={i} className="group/row">
                   {[k, v].map((val, c) => (
-                    <td key={c} style={{ ...cell, width: c === 0 ? "35%" : undefined, fontWeight: c === 0 ? 700 : undefined }}>
+                    <td key={c} style={{ ...cellCss(block, c === 0, i === rows.length - 1), fontWeight: c === 0 ? 700 : undefined }}>
                       <Editable
                         ref={reg(`${block.id}:${i}:${c}`)}
                         value={val}
@@ -1025,6 +1038,9 @@ function EditBlock({
 
     case "divider":
       return <DividerView block={block} />;
+
+    case "art":
+      return <ArtView block={block} />;
 
     case "spacer":
       return (

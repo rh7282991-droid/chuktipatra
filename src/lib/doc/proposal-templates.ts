@@ -1,208 +1,446 @@
 /**
  * Ready-made proposal designs. Each is an ordinary document the user can
- * change freely in the designer. {{fields}} are filled in from each proposal;
- * [square brackets] mark what the freelancer writes for this client.
+ * change freely in the designer. {{fields}} are filled in from each proposal,
+ * and nothing is left blank, so a proposal can be sent the moment it is made.
+ *
+ * What they share: a cover that belongs to the client, then what they get,
+ * how it goes, what it costs and what to press, in that order.
  */
-import type { Block, Doc } from "@/lib/doc/model";
-import {
-  callout,
-  columns,
-  coverBand,
-  divider,
-  facts,
-  footerBand,
-  heading,
-  items,
-  list,
-  logoBlock,
-  PALETTES,
-  section,
-  spacer,
-  table,
-  text,
-  type Palette,
-} from "@/lib/doc/kit";
+import type { Block, BlockStyle, Doc, FontId, LeafBlock } from "@/lib/doc/model";
+import { art, checks, columns, divider, footerBand, heading, items, label, lines, logoChip, PALETTES, row, spacer, text, type Palette } from "@/lib/doc/kit";
 import type { TemplateMeta } from "@/lib/doc/templates";
 
 export interface ProposalTemplateContext {
   logo: string | null;
 }
 
-const SCOPE = ["[What you will deliver — first item]", "[Second deliverable]", "[Third deliverable]"];
-const TIMELINE: [string, string][] = [
-  ["Week 1", "[Kick-off, research and first ideas]"],
-  ["Week 2–3", "[Design and build]"],
-  ["Week 4", "[Revisions, final files and launch]"],
-];
-const PAYMENT = "{{advance_percent}} advance ({{advance}}) once the agreement is signed. The balance ({{balance}}) on delivery.";
-const META: [string, string][] = [
-  ["Prepared for", "{{client_name}}"],
-  ["Prepared by", "{{from_name}}"],
-  ["Valid until", "{{valid_until}}"],
-];
+const page = (p: Palette, size = 15, padding = 60) => ({ bg: p.paper, color: p.ink, font: p.body, size, padding });
 
-/** The shared English proposal body, styled by the palette. */
-function body(p: Palette, ctx: ProposalTemplateContext, opts: { tableStyle?: Block["style"] } = {}): Block[] {
-  return [
-    ...logoBlock(ctx.logo, 14, "left"),
-    facts(p, META),
-    ...section(p, "01 — Introduction", "Hello {{client_name}},"),
-    text("Thank you for the chance to work on this project. Below is what I understand you need, how I will deliver it, and what it costs. [Add one or two sentences about the client's goal.]", { color: p.ink }),
-    ...section(p, "02 — Scope", "What you will get"),
-    list(SCOPE, false, { color: p.ink }),
-    ...section(p, "03 — Timeline", "How we get there"),
-    table(TIMELINE, { borderWidth: 1, borderSide: "bottom", borderColor: p.line, padding: 10, color: p.ink, ...opts.tableStyle }),
-    ...section(p, "04 — Investment", "Your investment"),
-    items(p.accent === "#111111" ? "#111111" : p.band, { desc: "What's included", amount: "Price", total: "Total investment" }, { borderColor: p.line }),
-    callout(p, PAYMENT, { size: 13, color: p.ink }),
-    ...section(p, "05 — Next step", "Ready when you are"),
-    text("If this looks right, press Accept below. You will then sign a short agreement online, and I will start as soon as the advance arrives.", { color: p.ink }),
-  ];
+/** The words every English design starts from. */
+const HELLO = "Thank you for the chance to work on this. Here is what you get, how it will go and what it costs. If anything is unclear, just ask.";
+const STEPS: [string, string][] = [
+  ["Start", "We agree on the details and you send me what I need."],
+  ["First look", "You see the work early and tell me what to change."],
+  ["Finish", "I make the changes and polish everything."],
+  ["Handover", "You approve it and get all the final files."],
+];
+const ALWAYS = ["Two rounds of changes", "Regular updates while I work", "All final files, ready to use"];
+const NEXT = "Press Accept below and we can begin. If you would like to change something first, just tell me.";
+const CONTACT = "{{from_name}}   ·   {{from_email}}   ·   {{from_phone}}";
+
+/** The sender on the left, the date on the right. */
+function brand(ctx: ProposalTemplateContext, o: { color: string; muted: string; font?: FontId; right?: string; style?: BlockStyle }): Block {
+  const name = heading("{{from_name}}", { size: 17, font: o.font, color: o.color, lineHeight: 1.3 });
+  const date = text(o.right ?? "{{date}}", { size: 13, color: o.muted, align: "right" });
+  return row(
+    ctx.logo
+      ? [
+          { width: 11, blocks: [logoChip(ctx.logo)] },
+          { width: 55, blocks: [name] },
+          { width: 34, blocks: [date] },
+        ]
+      : [
+          { width: 66, blocks: [name] },
+          { width: 34, blocks: [date] },
+        ],
+    { gap: 16, valign: "center" },
+    { padding: 0, ...o.style },
+  );
 }
 
-const page = (p: Palette, size = 14) => ({ bg: p.paper, color: p.ink, font: p.body, size, padding: 56 });
+/** A section: its title on the left, what it says on the right. */
+const part = (p: Palette, title: string, blocks: LeafBlock[], o: { size?: number; font?: FontId; color?: string } = {}): Block[] => [
+  spacer(14),
+  row([
+    { width: 32, blocks: [heading(title, { size: o.size ?? 24, font: o.font ?? p.display, color: o.color ?? p.ink })] },
+    { width: 68, blocks },
+  ]),
+];
 
-/** 1. Emerald & Gold — deep green cover, gold details. */
+/** A section with its title above. */
+const block = (p: Palette, title: string, blocks: Block[], o: { size?: number; color?: string } = {}): Block[] => [
+  spacer(18),
+  heading(title, { size: o.size ?? 28, font: p.display, color: o.color ?? p.ink }),
+  ...blocks,
+];
+
+/** When each half of the money is due. */
+const split = (accent: string, style: BlockStyle, words = { first: "To start ({{advance_percent}})", last: "On delivery" }): LeafBlock =>
+  columns(
+    [
+      [words.first, "{{pay_first}}"],
+      [words.last, "{{pay_last}}"],
+    ],
+    accent,
+    { padding: 20, radius: 14, bold: true, size: 22, lineHeight: 1.3, ...style },
+  );
+
+/** The four steps as two rows of two. */
+const steps = (accent: string, style: BlockStyle, list = STEPS): LeafBlock[] =>
+  [0, 2].map((i) =>
+    columns(
+      list.slice(i, i + 2).map(([a, b], k) => [`${i + k + 1}. ${a}`, b]),
+      accent,
+      { padding: 20, radius: 14, size: 14, lineHeight: 1.55, ...style },
+    ),
+  );
+
+/** 1. Emerald: gold lines flowing over a deep green cover. */
 function emerald(ctx: ProposalTemplateContext): Doc {
   const p = PALETTES.emerald;
+  const band = { bleed: true, bg: p.band } as const;
+  const flat = { ...band, padding: 0 } as const;
+  const gold = "#e3c25a";
+  const pale = "#b9d0c6";
   return {
     v: 1,
     page: page(p),
     blocks: [
-      ...coverBand(p, { overline: "Proposal  ·  {{date}}", title: "{{title}}", subtitle: "A proposal for {{client_name}}" }),
-      ...body(p, ctx),
-      ...footerBand(p, "{{from_name}}   ·   {{from_email}}   ·   {{from_phone}}"),
-    ],
-  };
-}
-
-/** 2. Midnight Executive — navy and champagne, for agencies and bigger projects. */
-function midnight(ctx: ProposalTemplateContext): Doc {
-  const p = PALETTES.midnight;
-  return {
-    v: 1,
-    page: page(p),
-    blocks: [
-      ...coverBand(p, { overline: "Project proposal", title: "{{title}}", subtitle: "Prepared for {{client_name}}  ·  {{date}}", titleSize: 40, top: 56, bottom: 40 }),
-      ...body(p, ctx),
-      ...footerBand(p, "{{from_name}}   ·   {{from_email}}   ·   {{from_website}}"),
-    ],
-  };
-}
-
-/** 3. Ivory Editorial — warm paper, serif titles, magazine feel. */
-function ivory(ctx: ProposalTemplateContext): Doc {
-  const p = PALETTES.ivory;
-  return {
-    v: 1,
-    page: page(p),
-    blocks: [
-      ...logoBlock(ctx.logo, 12, "left"),
-      text("Proposal  ·  {{date}}", { color: p.accent, size: 11, bold: true, letterSpacing: 3, uppercase: true }),
-      heading("{{title}}", { size: 44, font: p.display, color: p.ink, lineHeight: 1.1 }),
-      text("Prepared for {{client_name}} by {{from_name}}", { color: p.muted, size: 15, italic: true, font: p.display }),
-      divider(p.accent, 12, 3),
-      columns(META, p.accent, { padding: 0, size: 13, bold: true, color: p.ink }),
-      divider(p.line),
-      ...section(p, "I.", "The goal"),
-      text("[Describe the client's problem and what success looks like for them.]", { color: p.ink, size: 15, font: p.display, lineHeight: 1.7 }),
-      ...section(p, "II.", "What you will get"),
-      list(SCOPE, false, { color: p.ink }),
-      ...section(p, "III.", "Timeline"),
-      table(TIMELINE, { borderWidth: 1, borderSide: "bottom", borderColor: p.line, padding: 10, color: p.ink }),
-      ...section(p, "IV.", "Investment"),
-      items(p.band, { desc: "What's included", amount: "Price", total: "Total investment" }, { borderColor: p.line }),
-      callout(p, PAYMENT, { size: 13, color: p.ink }),
-      spacer(10),
-      text("Valid until {{valid_until}}  —  press Accept below to begin.", { align: "center", color: p.muted, italic: true, font: p.display }),
-      ...footerBand(p, "{{from_name}}   ·   {{from_email}}   ·   {{from_website}}"),
-    ],
-  };
-}
-
-/** 4. Bangla — বাংলায় লেখা প্রস্তাব। */
-function bangla(ctx: ProposalTemplateContext): Doc {
-  const p = PALETTES.bangla;
-  return {
-    v: 1,
-    page: page(p, 15),
-    blocks: [
-      ...coverBand(p, { overline: "কাজের প্রস্তাব  ·  {{date}}", title: "{{title}}", subtitle: "{{client_name}}-এর জন্য" }),
-      ...logoBlock(ctx.logo, 14, "left"),
-      facts(p, [["যার জন্য", "{{client_name}}"], ["যে পাঠাচ্ছে", "{{from_name}}"], ["বৈধ থাকবে", "{{valid_until}} পর্যন্ত"]]),
-      ...section(p, "০১", "প্রিয় {{client_name}},"),
-      text("আপনার প্রজেক্ট নিয়ে কাজ করার সুযোগ দেওয়ার জন্য ধন্যবাদ। নিচে কী কী কাজ করব, কত দিনে করব আর খরচ কত, সব লেখা আছে। [ক্লায়েন্টের লক্ষ্য নিয়ে এক-দুই লাইন লিখুন।]"),
-      ...section(p, "০২", "যা যা পাবেন"),
-      list(["[প্রথম কাজ]", "[দ্বিতীয় কাজ]", "[তৃতীয় কাজ]"]),
-      ...section(p, "০৩", "সময়সূচি"),
-      table(
+      spacer(40, band),
+      brand(ctx, { color: p.onBand, muted: pale, style: band }),
+      art("waves", 230, { a: "#4f9079", b: gold, bg: p.band }),
+      label("Proposal for {{client_name}}", gold, flat),
+      heading("{{title}}", { ...flat, size: 56, font: p.display, bold: false, color: p.onBand, lineHeight: 1.1 }),
+      spacer(18, band),
+      columns(
         [
-          ["১ম সপ্তাহ", "[শুরু আর রিসার্চ]"],
-          ["২য়–৩য় সপ্তাহ", "[ডিজাইন ও কাজ]"],
-          ["৪র্থ সপ্তাহ", "[সংশোধন আর ফাইল হস্তান্তর]"],
+          ["Total price", "{{price}}"],
+          ["Prepared by", "{{from_name}}"],
+          ["Valid until", "{{valid_until}}"],
         ],
-        { borderWidth: 1, borderSide: "bottom", borderColor: p.line, padding: 10 },
+        gold,
+        { ...flat, color: p.onBand, bold: true, size: 16 },
       ),
-      ...section(p, "০৪", "খরচ"),
-      items(p.band, { desc: "বিবরণ", amount: "টাকা", total: "মোট" }, { borderColor: p.line }),
-      callout(p, "চুক্তি সাইনের পর {{advance_percent}} অগ্রিম ({{advance}}), বাকি {{balance}} কাজ বুঝিয়ে দেওয়ার পর।"),
-      ...section(p, "০৫", "পরের ধাপ"),
-      text("সব ঠিক থাকলে নিচের Accept বাটন চাপুন। তারপর অনলাইনে একটা ছোট চুক্তি সাইন করবেন, আর অগ্রিম পেলেই কাজ শুরু।"),
+      spacer(34, band),
+      spacer(20),
+      ...part(p, "Hello", [text(HELLO, { size: 17, lineHeight: 1.65 })]),
+      ...part(p, "How it goes", [
+        checks(
+          STEPS.map(([a, b]) => `${a}: ${b}`),
+          p.band,
+          true,
+        ),
+      ]),
+      ...block(p, "What you get", [items(p.band, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14 }, "solid")]),
+      split("#8a6d12", { bg: p.soft }),
+      ...part(p, "Always included", [checks(ALWAYS, p.accent)]),
+      ...part(p, "Next step", [text(NEXT)]),
+      ...footerBand(p, CONTACT),
+    ],
+  };
+}
+
+/** 2. Cobalt: huge blue type over a card of rounded bars. */
+function cobalt(ctx: ProposalTemplateContext): Doc {
+  const p = PALETTES.cobalt;
+  const pale = "#cfd8ff";
+  return {
+    v: 1,
+    page: page(p, 15, 54),
+    blocks: [
+      brand(ctx, { color: p.ink, muted: p.muted }),
+      spacer(18),
+      heading("{{title}}", { size: 62, font: p.display, color: p.accent, lineHeight: 1.05, letterSpacing: -2 }),
+      text("A proposal for {{client_name}}", { size: 19, color: p.ink }),
+      spacer(8),
+      art("pills", 250, { a: "#93a5ff", b: "#ffd35c", bg: p.band }, { bleed: undefined, radius: 28 }),
+      columns(
+        [
+          ["Total price", "{{price}}"],
+          ["To start", "{{pay_first}}"],
+          ["Valid until", "{{valid_until}}"],
+        ],
+        p.accent,
+        { bg: p.soft, padding: 20, radius: 18, bold: true, size: 18 },
+      ),
+      spacer(8),
+      text(HELLO, { size: 18, lineHeight: 1.6 }),
+      ...block(p, "What you get", [items(p.band, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14 }, "line")]),
+      ...block(p, "How it goes", steps(p.accent, { bg: p.soft, radius: 18 })),
+      ...block(p, "Always included", [checks(ALWAYS, p.accent)]),
+      spacer(16),
+      row(
+        [
+          { width: 60, blocks: [heading("Ready to start?", { size: 30, font: p.display, color: p.onBand }), text(NEXT, { color: p.onBand, size: 15 })] },
+          { width: 40, blocks: [label("Contact", pale), text("{{from_name}}\n{{from_email}}\n{{from_phone}}", { color: p.onBand, size: 14 })] },
+        ],
+        { gap: 32, valign: "center" },
+        { bg: p.band, padding: 36, radius: 26 },
+      ),
+    ],
+  };
+}
+
+/** 3. Midnight: a dark sheet with a champagne sun coming up. */
+function midnight(ctx: ProposalTemplateContext): Doc {
+  const p: Palette = { ...PALETTES.midnight, paper: "#10162a", ink: "#f4f0e6", muted: "#a5adc2", soft: "#1b2340", line: "#2c3555", accent: "#dfc07f" };
+  return {
+    v: 1,
+    page: page(p),
+    blocks: [
+      brand(ctx, { color: p.ink, muted: p.muted }),
+      spacer(34),
+      label("Proposal for {{client_name}}", p.accent),
+      heading("{{title}}", { size: 64, font: p.display, bold: false, color: p.ink, lineHeight: 1.08 }),
+      art("rings", 300, { a: p.line, b: p.accent, bg: p.paper }),
+      columns(
+        [
+          ["Total price", "{{price}}"],
+          ["Prepared by", "{{from_name}}"],
+          ["Valid until", "{{valid_until}}"],
+        ],
+        p.accent,
+        { bleed: true, bg: p.soft, padding: 22, bold: true, size: 17 },
+      ),
+      spacer(16),
+      ...part(p, "Hello", [text(HELLO, { size: 17, lineHeight: 1.65 })], { color: p.accent }),
+      ...part(p, "How it goes", [lines(STEPS, p.line)], { color: p.accent }),
+      ...block(p, "What you get", [items(p.accent, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14 }, "solid")], {
+        color: p.accent,
+      }),
+      split(p.accent, { bg: p.soft }),
+      ...part(p, "Always included", [checks(ALWAYS, p.accent)], { color: p.accent }),
+      ...part(p, "Next step", [text(NEXT)], { color: p.accent }),
+      spacer(16),
+      divider(p.line),
+      text(CONTACT, { size: 13, color: p.muted, align: "center" }),
+    ],
+  };
+}
+
+/** 4. Ivory: set like the opening of a magazine story. */
+function ivory(ctx: ProposalTemplateContext): Doc {
+  const p: Palette = { ...PALETTES.ivory, accent: "#94702b", display: "playfair-display" };
+  const mid = { align: "center" } as const;
+  return {
+    v: 1,
+    page: page(p, 15, 64),
+    blocks: [
+      ...(ctx.logo ? [logoChip(ctx.logo, 12, { align: "center", bg: undefined, padding: 0 })] : []),
+      text("{{from_name}}", { ...mid, size: 16, bold: true }),
+      divider(p.accent, 100, 3),
+      divider(p.accent, 100, 1),
+      spacer(30),
+      text("A proposal for {{client_name}}", { ...mid, size: 20, italic: true, font: p.display, color: p.accent }),
+      heading("{{title}}", { ...mid, size: 66, font: p.display, bold: false, color: p.ink, lineHeight: 1.06 }),
+      text("{{date}}   ·   Valid until {{valid_until}}", { ...mid, size: 14, color: p.muted }),
+      spacer(26),
+      divider(p.accent, 12, 2),
+      spacer(20),
+      text(HELLO, { ...mid, size: 21, font: p.display, lineHeight: 1.6 }),
+      ...part(p, "What happens", [lines(STEPS, p.line)], { size: 26 }),
+      ...block(p, "What you get", [items(p.accent, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14 }, "line")], {
+        size: 32,
+      }),
+      split(p.accent, { bg: p.soft, radius: 0 }),
+      ...part(p, "Always included", [checks(ALWAYS, p.accent)], { size: 26 }),
+      ...part(p, "To say yes", [text(NEXT)], { size: 26 }),
+      ...footerBand(p, CONTACT),
+    ],
+  };
+}
+
+/** 5. Swiss: black, white and one red, cut from circles and squares. */
+function mono(ctx: ProposalTemplateContext): Doc {
+  const p = PALETTES.mono;
+  const red = "#e5341f";
+  return {
+    v: 1,
+    page: page(p, 15, 56),
+    blocks: [
+      art("tiles", 300, { a: "#ffffff", b: red, bg: "#111111" }),
+      spacer(10),
+      heading("{{title}}", { size: 70, font: "inter", color: p.ink, lineHeight: 1, letterSpacing: -3 }),
+      text("Proposal for {{client_name}}", { size: 20, color: red, bold: true }),
+      spacer(12),
+      divider(p.ink, 100, 2),
+      columns(
+        [
+          ["Total price", "{{price}}"],
+          ["From", "{{from_name}}"],
+          ["Date", "{{date}}"],
+          ["Valid until", "{{valid_until}}"],
+        ],
+        p.muted,
+        { padding: 0, radius: 0, bold: true, size: 15 },
+      ),
+      spacer(18),
+      text(HELLO, { size: 24, lineHeight: 1.45, letterSpacing: -0.5, bold: true }),
+      ...part(p, "How it goes", [lines(STEPS, "#c9c9ce")], { font: "inter" }),
+      spacer(18),
+      items(p.ink, { desc: "What you get", amount: "Price", total: "Total" }, { borderColor: "#c9c9ce", padding: 14 }, "line"),
+      split(p.muted, { padding: 20, radius: 0, borderWidth: 2, borderColor: p.ink }),
+      ...part(p, "Always included", [checks(ALWAYS, red)], { font: "inter" }),
+      ...part(p, "Next step", [text(NEXT)], { font: "inter" }),
+      ...footerBand(p, CONTACT),
+    ],
+  };
+}
+
+/** 6. Coral: warm and friendly, with the price in one bold band. */
+function coral(ctx: ProposalTemplateContext): Doc {
+  const p = PALETTES.coral;
+  const cream = "#ffe2b8";
+  return {
+    v: 1,
+    page: page(p, 15, 56),
+    blocks: [
+      brand(ctx, { color: p.ink, muted: p.muted }),
+      spacer(22),
+      row(
+        [
+          {
+            width: 62,
+            blocks: [
+              text("Hi {{client_name}},", { size: 22, bold: true, color: p.accent }),
+              heading("{{title}}", { size: 50, font: p.display, color: p.ink, lineHeight: 1.1, letterSpacing: -1.5 }),
+              text("Here is my plan for it, with the price and what you get.", { size: 17, color: p.muted }),
+            ],
+          },
+          { width: 38, blocks: [art("tiles", 300, { a: "#ff9d7a", b: cream, bg: p.band }, { bleed: undefined, radius: 24 })] },
+        ],
+        { gap: 28, valign: "center" },
+      ),
+      spacer(16),
+      columns(
+        [
+          ["Total price", "{{price}}"],
+          ["To start", "{{pay_first}}"],
+          ["Valid until", "{{valid_until}}"],
+        ],
+        p.accent,
+        { bg: p.soft, padding: 20, radius: 18, bold: true, size: 18 },
+      ),
+      ...block(p, "How it goes", steps(p.accent, { padding: 18, radius: 18, borderWidth: 1, borderColor: p.line })),
+      ...block(p, "What you get", [
+        items(p.accent, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14, radius: 14 }, "solid"),
+      ]),
+      ...block(p, "Always included", [checks(ALWAYS, p.accent)]),
+      spacer(22),
+      row(
+        [
+          {
+            width: 58,
+            blocks: [heading("Shall we start?", { size: 38, font: p.display, color: p.onBand, letterSpacing: -1 }), text(NEXT, { color: p.onBand })],
+          },
+          { width: 42, blocks: [label("Contact", cream), text("{{from_name}}\n{{from_email}}\n{{from_phone}}", { color: p.onBand, size: 14 })] },
+        ],
+        { gap: 32, valign: "center" },
+        { bleed: true, bg: p.band, padding: 40 },
+      ),
+    ],
+  };
+}
+
+/** 7. Creative: violet and lime, loud on purpose. */
+function creative(ctx: ProposalTemplateContext): Doc {
+  const p: Palette = { ...PALETTES.violet, band: "#4a1fa3", accent: "#6d28d9" };
+  const lime = "#d8fb4b";
+  const band = { bleed: true, bg: p.band } as const;
+  return {
+    v: 1,
+    page: page(p, 15, 56),
+    blocks: [
+      spacer(38, band),
+      brand(ctx, { color: p.onBand, muted: "#d3c4f5", style: band }),
+      spacer(26, band),
+      heading("Let’s make\n{{title}}", { ...band, padding: 0, size: 60, font: p.display, color: p.onBand, lineHeight: 1.08, letterSpacing: -2 }),
+      spacer(16, band),
+      art("tiles", 200, { a: "#9a6cf0", b: lime, bg: p.band }),
+      columns(
+        [
+          ["For", "{{client_name}}"],
+          ["Total price", "{{price}}"],
+          ["Valid until", "{{valid_until}}"],
+        ],
+        p.band,
+        { bleed: true, bg: lime, color: "#1b1033", padding: 16, bold: true, size: 18 },
+      ),
+      spacer(16),
+      text(HELLO, { size: 20, lineHeight: 1.6 }),
+      ...block(p, "The plan", steps(p.accent, { bg: p.soft, radius: 20 }), { size: 32, color: p.band }),
+      ...block(
+        p,
+        "What you get",
+        [items(p.band, { desc: "Included", amount: "Price", total: "Total" }, { borderColor: p.line, padding: 14, radius: 16 }, "solid")],
+        { size: 32, color: p.band },
+      ),
+      split(p.accent, { bg: p.soft, radius: 20 }),
+      ...block(p, "Always included", [checks(ALWAYS, p.accent)], { size: 32, color: p.band }),
+      spacer(14),
+      heading("Like it? Press Accept.", { size: 32, font: p.display, color: p.band, letterSpacing: -1 }),
+      text("Then we can begin. If you would like to change something first, just tell me."),
+      ...footerBand(p, CONTACT),
+    ],
+  };
+}
+
+/** 8. Bangla: জামদানি নকশার কভার, পুরোটা বাংলায়। */
+function bangla(ctx: ProposalTemplateContext): Doc {
+  const p: Palette = { ...PALETTES.bangla, band: "#8a1526", accent: "#a3172c", soft: "#fdf4ec", line: "#f0dfd6", ink: "#2a1517", muted: "#7d6163" };
+  const band = { bleed: true, bg: p.band } as const;
+  const flat = { ...band, padding: 0 } as const;
+  const gold = "#ffc857";
+  const plan: [string, string][] = [
+    ["শুরু", "কাজের সব খুঁটিনাটি ঠিক করব, দরকারি জিনিস আপনি পাঠাবেন।"],
+    ["প্রথম দেখা", "কাজের শুরুর দিকটা দেখে বলবেন কী বদলাতে হবে।"],
+    ["শেষ করা", "আপনার কথামতো বদলে কাজটা গুছিয়ে আনব।"],
+    ["হস্তান্তর", "আপনি পছন্দ করলে সব ফাইল বুঝিয়ে দেব।"],
+  ];
+  return {
+    v: 1,
+    page: page(p, 16, 56),
+    blocks: [
+      art("jamdani", 190, { a: "#e58a8f", b: gold, bg: p.band }),
+      spacer(10, band),
+      brand(ctx, { color: p.onBand, muted: "#f3cfd2", font: p.body, style: band }),
+      spacer(16, band),
+      text("{{client_name}}-এর জন্য কাজের প্রস্তাব", { ...flat, size: 19, bold: true, color: gold }),
+      heading("{{title}}", { ...flat, size: 54, font: p.display, bold: false, color: p.onBand, lineHeight: 1.25 }),
+      spacer(26, band),
+      spacer(12),
+      columns(
+        [
+          ["মোট খরচ", "{{price}}"],
+          ["কাজ শুরু করতে", "{{pay_first}}"],
+          ["যত দিন বৈধ", "{{valid_until}}"],
+        ],
+        p.accent,
+        { bg: p.soft, padding: 20, radius: 14, bold: true, size: 18 },
+      ),
+      ...part(p, "প্রিয় {{client_name}},", [
+        text("আপনার কাজটা করার সুযোগ দেওয়ার জন্য ধন্যবাদ। কী কী পাবেন, কাজ কীভাবে এগোবে আর খরচ কত, সব নিচে লেখা আছে। কিছু পরিষ্কার না হলে নিশ্চিন্তে জিজ্ঞেস করবেন।", {
+          size: 17,
+          lineHeight: 1.7,
+        }),
+      ]),
+      ...part(p, "কাজ যেভাবে এগোবে", [
+        checks(
+          plan.map(([a, b]) => `${a}: ${b}`),
+          p.band,
+          true,
+        ),
+      ]),
+      ...block(p, "যা যা পাবেন", [items(p.band, { desc: "বিবরণ", amount: "টাকা", total: "মোট" }, { borderColor: p.line, padding: 14 }, "solid")]),
+      split(p.accent, { bg: p.soft }, { first: "শুরুতে ({{advance_percent}})", last: "কাজ বুঝে পেয়ে" }),
+      ...part(p, "সাথে থাকছে", [checks(["দুইবার সংশোধন", "কাজের নিয়মিত খবর", "সব ফাইনাল ফাইল"], p.band)]),
+      ...part(p, "পরের ধাপ", [text("পছন্দ হলে নিচের Accept বাটন চাপুন, তাহলেই কাজ শুরু করা যাবে। আগে কিছু বদলাতে চাইলে জানাবেন।")]),
       ...footerBand(p, "{{from_name}}   ·   {{from_phone}}   ·   {{from_email}}"),
     ],
   };
 }
 
-/** 5. Creative Pop — violet cover with a pink accent, for designers and creators. */
-function creative(ctx: ProposalTemplateContext): Doc {
-  const p = PALETTES.violet;
-  return {
-    v: 1,
-    page: page(p),
-    blocks: [
-      ...coverBand(p, { overline: "Hi {{client_name}} ✦", title: "Let's make {{title}} happen", subtitle: "A proposal from {{from_name}}  ·  {{date}}", titleSize: 34 }),
-      ...logoBlock(ctx.logo, 12, "right"),
-      columns(META, p.accent, { bg: p.soft, radius: 16, size: 13, bold: true }),
-      ...section(p, "The idea", "Why this will work"),
-      callout(p, "[In a few sentences: what you'll create and why it will work for them.]", { borderColor: p.accent, radius: 12 }),
-      ...section(p, "You'll get", "Deliverables"),
-      list(SCOPE),
-      ...section(p, "The plan", "Timeline"),
-      table(TIMELINE, { bg: "#fdf2f8", radius: 12, padding: 10 }),
-      ...section(p, "Investment", "What it costs"),
-      items(p.band, { desc: "What's included", amount: "Price", total: "Total" }, { borderColor: p.line }),
-      text(PAYMENT, { color: p.muted, size: 13 }),
-      text("Valid until {{valid_until}} — press Accept below to get started ✦", { align: "center", bold: true, color: p.band }),
-      ...footerBand(p, "{{from_name}}   ·   {{from_email}}   ·   {{from_website}}"),
-    ],
-  };
-}
-
-/** 6. Mono Luxe — black and white, big type, lots of air. */
-function mono(ctx: ProposalTemplateContext): Doc {
-  const p = PALETTES.mono;
-  return {
-    v: 1,
-    page: { ...page(p), padding: 64 },
-    blocks: [
-      ...coverBand(p, { overline: "Proposal — {{date}}", title: "{{title}}", subtitle: "For {{client_name}}", titleSize: 42, top: 64, bottom: 44 }),
-      ...logoBlock(ctx.logo, 12, "left"),
-      columns(META, "#6b7280", { padding: 0, size: 13, bold: true, borderWidth: 1, borderSide: "top", borderColor: "#111111" }),
-      spacer(10),
-      ...body(p, { logo: null }).slice(1),
-    ],
-  };
-}
-
-const BUILDERS: Record<string, (ctx: ProposalTemplateContext) => Doc> = { emerald, midnight, ivory, bangla, creative, mono };
+const BUILDERS: Record<string, (ctx: ProposalTemplateContext) => Doc> = { emerald, cobalt, midnight, ivory, mono, coral, creative, bangla };
 
 export const PROPOSAL_TEMPLATES: TemplateMeta[] = [
-  { id: "emerald", name: { bn: "এমারেল্ড গোল্ড", en: "Emerald & Gold" }, desc: { bn: "গাঢ় সবুজ কভার, সোনালি টাচ", en: "Deep green cover, gold details" } },
-  { id: "midnight", name: { bn: "মিডনাইট এক্সিকিউটিভ", en: "Midnight Executive" }, desc: { bn: "এজেন্সি আর বড় প্রজেক্টের জন্য", en: "For agencies and bigger projects" } },
-  { id: "ivory", name: { bn: "আইভরি এডিটোরিয়াল", en: "Ivory Editorial" }, desc: { bn: "ক্রিম কাগজ, ম্যাগাজিনের মতো", en: "Warm paper, magazine feel" } },
-  { id: "bangla", name: { bn: "বাংলা প্রস্তাব", en: "Bangla Proposal" }, desc: { bn: "পুরোটা বাংলায় লেখা", en: "Written in Bangla" } },
-  { id: "creative", name: { bn: "ক্রিয়েটিভ পপ", en: "Creative Pop" }, desc: { bn: "রঙিন, ডিজাইনারদের জন্য", en: "Colourful, for creators" } },
-  { id: "mono", name: { bn: "মনো লাক্স", en: "Mono Luxe" }, desc: { bn: "সাদা-কালো, বড় লেখা", en: "Black and white, big type" } },
+  { id: "emerald", name: { bn: "এমারেল্ড", en: "Emerald" }, desc: { bn: "সবুজ কভারে সোনালি ঢেউ", en: "Gold lines on deep green" } },
+  { id: "cobalt", name: { bn: "কোবাল্ট", en: "Cobalt" }, desc: { bn: "বড় নীল শিরোনাম, আধুনিক", en: "Huge blue type, modern" } },
+  { id: "midnight", name: { bn: "মিডনাইট", en: "Midnight" }, desc: { bn: "কালচে কাগজ, বড় প্রজেক্টের জন্য", en: "A dark sheet for big projects" } },
+  { id: "ivory", name: { bn: "আইভরি", en: "Ivory" }, desc: { bn: "ক্রিম কাগজ, ম্যাগাজিনের মতো", en: "Warm paper, like a magazine" } },
+  { id: "mono", name: { bn: "সুইস", en: "Swiss" }, desc: { bn: "সাদা-কালো-লাল, বিশাল হরফ", en: "Black, white and one red" } },
+  { id: "coral", name: { bn: "কোরাল", en: "Coral" }, desc: { bn: "উষ্ণ, নাম ধরে শুরু", en: "Warm, greets the client" } },
+  { id: "creative", name: { bn: "ক্রিয়েটিভ", en: "Creative" }, desc: { bn: "বেগুনি-লেবু, ডিজাইনারদের জন্য", en: "Violet and lime, for creators" } },
+  { id: "bangla", name: { bn: "বাংলা প্রস্তাব", en: "Bangla proposal" }, desc: { bn: "জামদানি নকশা, পুরোটা বাংলায়", en: "Jamdani cover, all in Bangla" } },
 ];
 
 export function isProposalTemplateId(id: string): boolean {

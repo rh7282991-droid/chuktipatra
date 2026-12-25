@@ -5,6 +5,7 @@ import { createInvoice, updateInvoice, type InvoiceFormState } from "@/app/actio
 import { CurrencyToggle, FormEnd, LineItems, MoreOptions, Step, SumRow, chip, linesItems, newLine, type Line } from "@/components/doc/form-kit";
 import { TemplatePicker, type SavedTemplate } from "@/components/doc/template-picker";
 import { invoiceData } from "@/lib/doc/invoice-fields";
+import { NO_LOOK, type Look } from "@/lib/doc/restyle";
 import { formatMoney, shortMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import { addDays, invoiceTotals } from "@/lib/invoices";
@@ -40,6 +41,7 @@ function linesFor(c: PickContract): Line[] {
 export function InvoiceForm({
   t,
   tStart,
+  tl,
   lang,
   myTemplates = [],
   contracts,
@@ -53,6 +55,7 @@ export function InvoiceForm({
 }: {
   t: Dict["invoices"];
   tStart: Dict["builder"]["start"];
+  tl: Dict["builder"]["whole"];
   lang: Lang;
   myTemplates?: SavedTemplate[];
   contracts: PickContract[];
@@ -71,6 +74,7 @@ export function InvoiceForm({
   const locale = lang === "bn" ? "bn-BD" : "en-GB";
   const [state, action, pending] = useActionState<InvoiceFormState, FormData>(edit ? updateInvoice.bind(null, edit.id) : createInvoice, {});
   const [template, setTemplate] = useState(myTemplates[0] ? `u:${myTemplates[0].id}` : "emerald");
+  const [look, setLook] = useState<Look>(NO_LOOK);
   const start = contracts.find((c) => c.id === initialContractId);
 
   const [contractId, setContractId] = useState(start?.id ?? "");
@@ -413,6 +417,9 @@ export function InvoiceForm({
               onChange={setTemplate}
               lang={lang}
               t={{ ...tStart, templateHint: tStart.designLater }}
+              tl={tl}
+              look={look}
+              onLook={setLook}
               mine={myTemplates}
               kind="invoice"
               logo={branding.logo}

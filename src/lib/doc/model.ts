@@ -74,8 +74,32 @@ interface Base {
 }
 export type HeadingBlock = Base & { type: "heading"; text: string };
 export type TextBlock = Base & { type: "text"; text: string };
-export type ListBlock = Base & { type: "list"; items: string[]; ordered: boolean };
-export type TableBlock = Base & { type: "table"; rows: [string, string][] };
+/** dot: bullets or plain numbers. check: a ticked circle before each point (a filled number when ordered). */
+export const LIST_LOOKS = ["dot", "check"] as const;
+export type ListLook = (typeof LIST_LOOKS)[number];
+export type ListBlock = Base & {
+  type: "list";
+  items: string[];
+  ordered: boolean;
+  /** "dot" when not set. */
+  look?: ListLook;
+  /** Colour of the ticks and numbers. */
+  accent?: string;
+};
+/** grid: a line around every cell. lines: only a hairline between the rows. */
+export const TABLE_LOOKS = ["grid", "lines"] as const;
+export type TableLook = (typeof TABLE_LOOKS)[number];
+export type TableBlock = Base & {
+  type: "table";
+  rows: [string, string][];
+  /** "grid" when not set. */
+  look?: TableLook;
+};
+/** Drawn cover patterns (src/lib/doc/art.ts). */
+export const ART_PATTERNS = ["tiles", "rings", "pills", "waves", "dots", "jamdani"] as const;
+export type ArtPattern = (typeof ART_PATTERNS)[number];
+/** A strip of cover art: `style.color` and `accent` on `style.bg`. */
+export type ArtBlock = Base & { type: "art"; pattern: ArtPattern; height: number; accent: string };
 export type ImageBlock = Base & { type: "image"; src: string; width: number };
 export type DividerBlock = Base & { type: "divider"; lineStyle: "solid" | "dashed" | "dotted"; width: number };
 export type SpacerBlock = Base & { type: "spacer"; height: number };
@@ -103,7 +127,7 @@ export type ItemsBlock = Base & {
 };
 
 /** Blocks that can go inside a row's columns. */
-export type LeafBlock = HeadingBlock | TextBlock | ListBlock | TableBlock | ImageBlock | DividerBlock | SpacerBlock | ColumnsBlock;
+export type LeafBlock = HeadingBlock | TextBlock | ListBlock | TableBlock | ImageBlock | DividerBlock | SpacerBlock | ColumnsBlock | ArtBlock;
 export type VAlign = "top" | "center" | "bottom";
 /** One column of a row: its share of the width (any numbers; they are used as ratios) and its blocks. */
 export interface RowColumn {
@@ -116,7 +140,7 @@ export type RowBlock = Base & { type: "row"; columns: RowColumn[]; gap: number; 
 export type Block = LeafBlock | SignaturesBlock | ItemsBlock | RowBlock;
 export type BlockType = Block["type"];
 
-export const LEAF_TYPES: readonly BlockType[] = ["heading", "text", "list", "table", "image", "divider", "spacer", "columns"];
+export const LEAF_TYPES: readonly BlockType[] = ["heading", "text", "list", "table", "image", "divider", "spacer", "columns", "art"];
 export const isLeaf = (b: Block): b is LeafBlock => LEAF_TYPES.includes(b.type);
 
 /** Ready-made column widths for each column count. */
@@ -249,6 +273,8 @@ export function newBlock(type: BlockType, src = ""): Block {
       return { id, type, lineStyle: "solid", width: 100, style: { color: "#d1d5db", borderWidth: 1 } };
     case "spacer":
       return { id, type, height: 32, style: {} };
+    case "art":
+      return { id, type, pattern: "tiles", height: 180, accent: "#e3c25a", style: { color: "#2f7d62", bg: "#0b3d2e", bleed: true } };
     case "signatures":
       return { id, type, leftLabel: "Freelancer", rightLabel: "Client", style: {} };
     case "columns":

@@ -1,18 +1,22 @@
 /* eslint-disable @next/next/no-img-element -- images are data URLs */
 import type { CSSProperties, ReactNode } from "react";
+import { artShapes, type ArtInk } from "@/lib/doc/art";
 import {
   fillFields,
   fontStack,
   PAGE_WIDTH,
+  type ArtBlock,
   type Block,
   type BlockStyle,
   type ColumnsBlock,
   type Doc,
   type InvoiceData,
   type ItemsBlock,
+  type ListBlock,
   type PageStyle,
   type RowBlock,
   type RowColumn,
+  type TableBlock,
 } from "@/lib/doc/model";
 import { formatDate, formatMoney, shortMoney } from "@/lib/format";
 import type { Signature } from "@/lib/types";
@@ -72,7 +76,7 @@ export function colCss(c: RowColumn): CSSProperties {
 export function bleedCss(block: Block, page: PageStyle, first: boolean, last = false): CSSProperties | undefined {
   if (!block.style.bleed) return undefined;
   const P = page.padding;
-  const inner = block.type === "image" ? 0 : Math.max(0, P - (block.style.padding ?? 0));
+  const inner = block.type === "image" || block.type === "art" ? 0 : Math.max(0, P - (block.style.padding ?? 0));
   const bg = block.style.bg && block.style.bg !== "transparent" ? block.style.bg : undefined;
   return {
     marginLeft: -P,
@@ -114,7 +118,7 @@ export function ColumnsView({
       {block.cells.map((c, i) => (
         <div key={i} style={card}>
           <div
-            style={{ color: block.accent, marginBottom: 4, ...(data ? labelCss(c.label, "0.7em", "0.14em") : { fontSize: "0.7em", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase" }) }}
+            style={{ color: block.accent, marginBottom: 4, ...labelCss(c.label, "0.7em", "0.14em") }}
             className="break-words whitespace-pre-wrap"
           >
             {edit ? edit.label(i) : fillFields(c.label, data)}
@@ -148,7 +152,9 @@ export function SignaturesView({
     <div style={blockCss(block.style)} className="grid grid-cols-2 gap-8">
       {cols.map((c, i) => (
         <div key={i} className="min-w-0">
-          <p className="text-[0.75em] font-semibold tracking-widest uppercase opacity-60">{c.label}</p>
+          <p style={labelCss(c.label, "0.75em", "0.1em")} className="opacity-60">
+            {c.label}
+          </p>
           <div className="mt-2 flex h-20 items-end border-b border-current/40">
             {c.sig?.signature_image ? (
               <img src={c.sig.signature_image} alt={`Signature of ${c.sig.signer_name}`} className="max-h-[4.5rem] w-auto max-w-full object-contain" />
@@ -193,6 +199,17 @@ export function BlockView({
         </p>
       );
     case "list": {
+      if (block.look === "check")
+        return (
+          <div role="list" style={css} className="space-y-2.5">
+            {block.items.map((it, i) => (
+              <div role="listitem" key={i} className="flex gap-3 break-inside-avoid">
+                <ListTick block={block} i={i} />
+                <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{f(it)}</span>
+              </div>
+            ))}
+          </div>
+        );
       const Tag = block.ordered ? "ol" : "ul";
       return (
         <Tag style={css} className={`${block.ordered ? "list-decimal" : "list-disc"} space-y-1 pl-6`}>
@@ -212,7 +229,7 @@ export function BlockView({
       return <ImageView block={block} />;
     case "row":
       return (
-        <div style={{ ...css, ...rowCss(block) }}>
+        <div style={{ ...css, ...rowCss(block) }} className="break-inside-avoid">
           {block.columns.map((c, i) => (
             <div key={i} style={colCss(c)}>
               {c.blocks.map((x) => (
@@ -224,6 +241,8 @@ export function BlockView({
       );
     case "divider":
       return <DividerView block={block} />;
+    case "art":
+      return <ArtView block={block} />;
     case "spacer":
       return <div style={{ height: block.height }} />;
     case "signatures":
@@ -401,20 +420,70 @@ function SumLines({ lines, side, strongLast = false }: { lines: [string, string]
   );
 }
 
-export function TableView({ block, data }: { block: Extract<Block, { type: "table" }>; data?: InvoiceData | null }) {
+/** The mark before a point of a "check" list: a tick, or the number when the list is ordered. */
+export function ListTick({ block, i }: { block: ListBlock; i: number }) {
+  const accent = block.accent ?? "#006a4e";
+  const lineHeight = block.style.lineHeight ?? 1.5;
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center rounded-full select-none"
+      style={{ width: "1.6em", height: "1.6em", marginTop: `${(lineHeight - 1.6) / 2}em`, backgroundColor: accent, color: inkOn(accent) }}
+    >
+      {block.ordered ? (
+        <span style={{ fontSize: "0.8em", fontWeight: 700, lineHeight: 1 }}>{i + 1}</span>
+      ) : (
+        <svg viewBox="0 0 16 16" style={{ width: "0.95em", height: "0.95em" }}>
+          <path d="M3.2 8.4 6.6 11.7 12.8 4.9" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** Cover art; it never repeats or stretches, a narrower place shows its left part. */
+export function ArtView({ block }: { block: ArtBlock }) {
+  const bg = block.style.bg && block.style.bg !== "transparent" ? block.style.bg : undefined;
+  const ink: Record<ArtInk, string> = { a: block.style.color ?? "#2f7d62", b: block.accent, bg: bg ?? "none" };
+  return (
+    <svg
+      aria-hidden
+      viewBox={`0 0 ${PAGE_WIDTH} ${block.height}`}
+      preserveAspectRatio="xMinYMid slice"
+      style={{ display: "block", width: "100%", height: block.height, backgroundColor: bg, borderRadius: block.style.bleed ? 0 : block.style.radius }}
+    >
+      {artShapes(block.pattern, block.height).map((s, i) => {
+        const paint = { fill: s.fill ? ink[s.fill] : "none", stroke: s.stroke ? ink[s.stroke] : undefined, strokeWidth: s.width, opacity: s.opacity };
+        if (s.k === "circle") return <circle key={i} cx={s.cx} cy={s.cy} r={s.r} {...paint} />;
+        if (s.k === "rect") return <rect key={i} x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} {...paint} />;
+        return <path key={i} d={s.d} {...paint} />;
+      })}
+    </svg>
+  );
+}
+
+/** One cell of a table block. */
+export function cellCss(block: TableBlock, first: boolean, lastRow: boolean): CSSProperties {
   const s = block.style;
-  const border = `${s.borderWidth ?? 0}px solid ${s.borderColor ?? "#d1d5db"}`;
-  const cell: CSSProperties = { border, padding: s.padding ?? 8, verticalAlign: "top" };
-  const { padding: _p, borderWidth: _b, ...rest } = s;
+  const pad = s.padding ?? 8;
+  const width = first ? "35%" : undefined;
+  if (block.look === "lines")
+    return { padding: `${pad}px ${first ? pad : 0}px ${pad}px 0`, verticalAlign: "top", width, borderBottom: lastRow ? undefined : `1px solid ${s.borderColor ?? "#e5e7eb"}` };
+  return { border: `${s.borderWidth ?? 0}px solid ${s.borderColor ?? "#d1d5db"}`, padding: pad, verticalAlign: "top", width };
+}
+
+export function TableView({ block, data }: { block: Extract<Block, { type: "table" }>; data?: InvoiceData | null }) {
+  const { padding: _p, borderWidth: _b, ...rest } = block.style;
+  const last = block.rows.length - 1;
   return (
     <table style={{ ...blockCss(rest), borderCollapse: "collapse", width: "100%" }}>
       <tbody>
         {block.rows.map(([k, v], i) => (
           <tr key={i}>
-            <td style={{ ...cell, width: "35%", fontWeight: 700 }} className="break-words whitespace-pre-wrap">
+            <td style={{ ...cellCss(block, true, i === last), fontWeight: 700 }} className="break-words whitespace-pre-wrap">
               {fillFields(k, data)}
             </td>
-            <td style={cell} className="break-words whitespace-pre-wrap">
+            <td style={cellCss(block, false, i === last)} className="break-words whitespace-pre-wrap">
               {fillFields(v, data)}
             </td>
           </tr>

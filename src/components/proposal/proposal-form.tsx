@@ -1,25 +1,11 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import { createProposal, type ProposalFormState } from "@/app/actions/proposals";
-import {
-  CurrencyToggle,
-  DesignChoice,
-  FORM_GRID,
-  LineItems,
-  MoreOptions,
-  PaperPocket,
-  Step,
-  chip,
-  linesItems,
-  linesTotal,
-  newLine,
-  type Line,
-} from "@/components/doc/form-kit";
-import type { SavedTemplate } from "@/components/doc/template-picker";
-import { emptyDoc } from "@/lib/doc/model";
+import { CurrencyToggle, FormEnd, LineItems, MoreOptions, Step, chip, linesItems, linesTotal, newLine, type Line } from "@/components/doc/form-kit";
+import { TemplatePicker, type SavedTemplate } from "@/components/doc/template-picker";
 import { proposalData } from "@/lib/doc/proposal-fields";
-import { buildProposalTemplate } from "@/lib/doc/proposal-templates";
+import { NO_LOOK, type Look } from "@/lib/doc/restyle";
 import { TEMPLATES } from "@/lib/doc/templates";
 import { formatMoney, shortMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
@@ -37,6 +23,7 @@ export function ProposalForm({
   t,
   ti,
   tStart,
+  tl,
   lang,
   myTemplates,
   myContractTemplates,
@@ -49,6 +36,7 @@ export function ProposalForm({
   t: Dict["proposals"];
   ti: Dict["invoices"];
   tStart: Dict["builder"]["start"];
+  tl: Dict["builder"]["whole"];
   lang: Lang;
   myTemplates: SavedTemplate[];
   myContractTemplates: { id: string; name: string }[];
@@ -63,6 +51,7 @@ export function ProposalForm({
   const fi = ti.form;
   const [state, action, pending] = useActionState<ProposalFormState, FormData>(createProposal, {});
   const [template, setTemplate] = useState(myTemplates[0] ? `u:${myTemplates[0].id}` : "emerald");
+  const [look, setLook] = useState<Look>(NO_LOOK);
   const [clientId, setClientId] = useState(initialClientId && clients.some((c) => c.id === initialClientId) ? initialClientId : clients.length ? "" : "new");
   const [newClientName, setNewClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
@@ -80,34 +69,27 @@ export function ProposalForm({
   const items = linesItems(lines);
 
   const clientLabel = clientId === "new" ? newClientName.trim() : (clients.find((c) => c.id === clientId)?.name ?? "");
-  const doc = useMemo(
-    () => myTemplates.find((m) => `u:${m.id}` === template)?.doc ?? buildProposalTemplate(template, { logo: branding.logo }) ?? emptyDoc("proposal"),
-    [myTemplates, template, branding.logo],
+  // The designs to choose from show this proposal, as far as it is filled in.
+  const live = proposalData(
+    {
+      title,
+      client_name: clientLabel,
+      client_email: clientId === "new" ? clientEmail : (clients.find((c) => c.id === clientId)?.email ?? ""),
+      // Half-written lines show too, so the paper answers from the first letter.
+      items: lines.filter((l) => l.description || l.amount).map((l) => ({ description: l.description, amount: Number(l.amount) || 0 })),
+      currency,
+      total,
+      advance_percent: advanceNum,
+      valid_until: validUntil || null,
+      sent_at: null,
+      created_at: `${today}T00:00:00+06:00`,
+    } as Proposal,
+    branding,
   );
-  const paper = {
-    doc,
-    names: { left: "", right: "" },
-    data: proposalData(
-      {
-        title,
-        client_name: clientLabel,
-        client_email: clientId === "new" ? clientEmail : (clients.find((c) => c.id === clientId)?.email ?? ""),
-        // Half-written lines show too, so the paper answers from the first letter.
-        items: lines.filter((l) => l.description || l.amount).map((l) => ({ description: l.description, amount: Number(l.amount) || 0 })),
-        currency,
-        total,
-        advance_percent: advanceNum,
-        valid_until: validUntil || null,
-        sent_at: null,
-        created_at: `${today}T00:00:00+06:00`,
-      } as Proposal,
-      branding,
-    ),
-  };
   const isPreset = ADVANCE_PRESETS.includes(advance);
 
   return (
-    <form onSubmit={submitWithoutReset(action)} className={FORM_GRID}>
+    <form onSubmit={submitWithoutReset(action)} className="space-y-5">
       <input type="hidden" name="template" value={template} />
       <input type="hidden" name="currency" value={currency} />
       <input type="hidden" name="items" value={JSON.stringify(items)} />
@@ -222,7 +204,19 @@ export function ProposalForm({
         </Step>
 
         <Step n={4} title={f.s4} done>
-          <DesignChoice value={template} onChange={setTemplate} kind="proposal" lang={lang} t={tStart} mine={myTemplates} paper={paper} />
+          <TemplatePicker
+            value={template}
+            onChange={setTemplate}
+            lang={lang}
+            t={{ ...tStart, templateHint: tStart.designLater }}
+            tl={tl}
+            look={look}
+            onLook={setLook}
+            mine={myTemplates}
+            kind="proposal"
+            logo={branding.logo}
+            live={live}
+          />
         </Step>
 
         {/* More options, folded away */}
@@ -286,16 +280,21 @@ export function ProposalForm({
               </label>
               <input id="pr-valid" name="valid_until" type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input" />
             </div>
+            {withContract && (
+              <div>
+                <label htmlFor="pr-delivery" className="label">
+                  {tStart.delivery}
+                </label>
+                <input id="pr-delivery" name="delivery" type="date" min={today} className="input" />
+              </div>
+            )}
           </div>
         </MoreOptions>
       </div>
 
-      <PaperPocket
-        paper={paper}
-        totalLabel={f.sumTotal}
-        total={shortMoney(total, currency)}
+      <FormEnd
         rows={[
-          { label: f.sumClient, value: clientLabel || f.sumEmpty },
+          { label: f.sumTotal, value: shortMoney(total, currency) },
           { label: f.sumAdvance, value: advanceNum > 0 ? shortMoney(advanceAmount, currency) : f.advanceNone },
         ]}
         note={f.next1}

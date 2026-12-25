@@ -1,4 +1,5 @@
-import { Document, Image, Page, Text, View, type Styles } from "@react-pdf/renderer";
+import { Circle, Document, Image, Page, Path, Rect, Svg, Text, View, type Styles } from "@react-pdf/renderer";
+import { artShapes, type ArtInk } from "@/lib/doc/art";
 import {
   BENGALI_FALLBACK,
   docFont,
@@ -24,17 +25,16 @@ function family(id: FontId): string[] {
   return [`doc-${f.id}`, `doc-${f.script === "bengali" ? LATIN_FALLBACK : BENGALI_FALLBACK}`];
 }
 
-function textStyle(s: BlockStyle): Style {
-  const out: Style = {};
+/** Size and line height always go together: the PDF library turns a line height without a size into a fixed, far too tall one. */
+function textStyle(s: BlockStyle, base: number): Style {
+  const out: Style = { fontSize: pt(s.size ?? base), lineHeight: s.lineHeight ?? 1.5 };
   if (s.font) out.fontFamily = family(s.font) as unknown as string;
-  if (s.size) out.fontSize = pt(s.size);
   if (s.bold !== undefined) out.fontWeight = s.bold ? 700 : 400;
   if (s.italic) out.fontStyle = "italic";
   if (s.underline) out.textDecoration = "underline";
   if (s.uppercase) out.textTransform = "uppercase";
   if (s.align) out.textAlign = s.align;
   if (s.color) out.color = s.color;
-  if (s.lineHeight) out.lineHeight = s.lineHeight;
   if (s.letterSpacing) out.letterSpacing = pt(s.letterSpacing);
   return out;
 }
@@ -60,18 +60,35 @@ function borderStyle(s: BlockStyle): Style {
 }
 
 /** Full-width ("bleed") blocks reach the page edges; same rule as the web view. */
-function bleedStyle(block: Block, page: PageStyle, first: boolean): Style | null {
+function bleedStyle(block: Block, page: PageStyle, before: Block | undefined): Style | null {
   if (!block.style.bleed) return null;
   const P = pt(page.padding);
-  const inner = block.type === "image" ? 0 : Math.max(0, P - pt(block.style.padding ?? 0));
+  const inner = block.type === "image" || block.type === "art" ? 0 : Math.max(0, P - pt(block.style.padding ?? 0));
   const out: Style = { marginHorizontal: -P, paddingHorizontal: inner };
-  if (first) out.marginTop = -P;
+  if (!before) out.marginTop = -P;
+  // Bands of one colour overlap by a hair, or viewers draw a thin line between them.
+  else if (before.style.bleed && before.style.bg === block.style.bg) Object.assign(out, { marginTop: -0.6, paddingTop: 0.6 });
   if (block.style.bg && block.style.bg !== "transparent") out.backgroundColor = block.style.bg;
   return out;
 }
 
-function PdfBlock({ block, signatures, names }: { block: Block; signatures: Signature[]; names: { left: string; right: string } }) {
+/** Small capitals for a label; Bangla has none and breaks when spaced out. */
+function label(text: string, size: number): { text: string; style: Style } {
+  return /[\u0980-\u09ff]/.test(text)
+    ? { text, style: { fontSize: pt(size * 0.95), fontWeight: 700 } }
+    : { text: text.toUpperCase(), style: { fontSize: pt(size * 0.7), fontWeight: 700, letterSpacing: 1 } };
+}
+
+/** Black or white, whichever reads better on the given colour. */
+function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#14161c" : "#ffffff";
+}
+
+function PdfBlock({ block, base, signatures, names }: { block: Block; base: number; signatures: Signature[]; names: { left: string; right: string } }) {
   const s = block.style;
+  /** The block's own text size in px (its own, or the page's). */
+  const size = s.size ?? base;
   const gap = { marginBottom: pt(12) };
   switch (block.type) {
     case "row": {
@@ -82,7 +99,7 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
             // The last block's own bottom margin is taken back so columns line up.
             <View key={i} style={{ flexGrow: c.width, flexShrink: 1, flexBasis: 0, marginBottom: c.blocks.length ? -pt(12) : 0 }}>
               {c.blocks.map((x) => (
-                <PdfBlock key={x.id} block={x} signatures={signatures} names={names} />
+                <PdfBlock key={x.id} block={x} base={base} signatures={signatures} names={names} />
               ))}
             </View>
           ))}
@@ -92,25 +109,60 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
     case "heading":
     case "text":
       return (
-        <View style={[gap, boxStyle(s)]} wrap={block.type === "text"}>
-          <Text style={textStyle(s)}>{block.text || " "}</Text>
+        // A title moves to the next page with its first lines instead of staying behind alone.
+        <View style={[gap, boxStyle(s)]} wrap={block.type === "text"} minPresenceAhead={block.type === "heading" ? 50 : 0}>
+          <Text style={textStyle(s, base)}>{block.text || " "}</Text>
         </View>
       );
     case "list":
+      if (block.look === "check") {
+        const accent = block.accent ?? "#006a4e";
+        const mark = pt(size * 1.6);
+        return (
+          <View style={[gap, boxStyle(s)]}>
+            {block.items.map((it, i) => (
+              <View key={i} style={{ flexDirection: "row", marginBottom: i < block.items.length - 1 ? pt(10) : 0 }} wrap={false}>
+                <View
+                  style={{
+                    width: mark,
+                    height: mark,
+                    borderRadius: mark / 2,
+                    marginRight: pt(12),
+                    marginTop: pt((size * ((s.lineHeight ?? 1.5) - 1.6)) / 2),
+                    backgroundColor: accent,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {block.ordered ? (
+                    <Text style={{ fontSize: pt(size * 0.8), fontWeight: 700, lineHeight: 1, color: inkOn(accent) }}>{i + 1}</Text>
+                  ) : (
+                    <Svg viewBox="0 0 16 16" style={{ width: pt(size * 0.95), height: pt(size * 0.95) }}>
+                      <Path d="M3.2 8.4 L6.6 11.7 L12.8 4.9" fill="none" stroke={inkOn(accent)} strokeWidth={2.2} strokeLinecap="round" />
+                    </Svg>
+                  )}
+                </View>
+                <Text style={[textStyle(s, base), { flex: 1 }]}>{it}</Text>
+              </View>
+            ))}
+          </View>
+        );
+      }
       return (
         <View style={[gap, boxStyle(s)]}>
           {block.items.map((it, i) => (
             <View key={i} style={{ flexDirection: "row", marginBottom: pt(4) }} wrap={false}>
-              <Text style={[textStyle(s), { width: pt(block.ordered ? 24 : 16) }]}>{block.ordered ? `${i + 1}.` : "•"}</Text>
-              <Text style={[textStyle(s), { flex: 1 }]}>{it}</Text>
+              <Text style={[textStyle(s, base), { width: pt(block.ordered ? 24 : 16) }]}>{block.ordered ? `${i + 1}.` : "•"}</Text>
+              <Text style={[textStyle(s, base), { flex: 1 }]}>{it}</Text>
             </View>
           ))}
         </View>
       );
     case "table": {
-      const bw = pt(s.borderWidth ?? 0);
+      const lines = block.look === "lines";
+      const bw = lines ? 0 : pt(s.borderWidth ?? 0);
       const cell: Style = {
-        padding: pt(s.padding ?? 8),
+        ...(lines ? { paddingVertical: pt(s.padding ?? 8) } : { padding: pt(s.padding ?? 8) }),
         borderColor: s.borderColor ?? "#d1d5db",
         borderStyle: "solid",
         borderRightWidth: bw,
@@ -121,12 +173,19 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
       return (
         <View style={[gap, bg, radius, { borderTopWidth: bw, borderLeftWidth: bw, borderColor: s.borderColor ?? "#d1d5db", borderStyle: "solid" }]}>
           {block.rows.map(([k, v], i) => (
-            <View key={i} style={{ flexDirection: "row" }} wrap={false}>
-              <View style={[cell, { width: "35%" }]}>
-                <Text style={[textStyle(s), { fontWeight: 700 }]}>{k}</Text>
+            <View
+              key={i}
+              style={{
+                flexDirection: "row",
+                ...(lines && i < block.rows.length - 1 ? { borderBottomWidth: 0.75, borderBottomColor: s.borderColor ?? "#e5e7eb", borderBottomStyle: "solid" } : {}),
+              }}
+              wrap={false}
+            >
+              <View style={[cell, { width: "35%" }, lines ? { paddingRight: pt(s.padding ?? 8) } : {}]}>
+                <Text style={[textStyle(s, base), { fontWeight: 700 }]}>{k}</Text>
               </View>
               <View style={[cell, { flex: 1 }]}>
-                <Text style={textStyle(s)}>{v}</Text>
+                <Text style={textStyle(s, base)}>{v}</Text>
               </View>
             </View>
           ))}
@@ -162,6 +221,26 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
           />
         </View>
       );
+    case "art": {
+      const bg = s.bg && s.bg !== "transparent" ? s.bg : undefined;
+      const ink: Record<ArtInk, string> = { a: s.color ?? "#2f7d62", b: block.accent, bg: bg ?? "none" };
+      return (
+        <View style={[gap, { height: pt(block.height), overflow: "hidden", backgroundColor: bg, borderRadius: s.bleed ? 0 : pt(s.radius ?? 0) }]} wrap={false}>
+          <Svg viewBox={`0 0 ${PAGE_WIDTH} ${block.height}`} style={{ width: pt(PAGE_WIDTH), height: pt(block.height), flexShrink: 0 }}>
+            {artShapes(block.pattern, block.height).map((x, i) => {
+              const paint = {
+                fill: x.fill ? ink[x.fill] : "none",
+                opacity: x.opacity ?? 1,
+                ...(x.stroke ? { stroke: ink[x.stroke], strokeWidth: x.width ?? 1 } : {}),
+              };
+              if (x.k === "circle") return <Circle key={i} cx={x.cx} cy={x.cy} r={x.r} {...paint} />;
+              if (x.k === "rect") return <Rect key={i} x={x.x} y={x.y} width={x.w} height={x.h} rx={x.r} ry={x.r} {...paint} />;
+              return <Path key={i} d={x.d} {...paint} />;
+            })}
+          </Svg>
+        </View>
+      );
+    }
     case "spacer":
       return <View style={{ height: pt(block.height) }} />;
     case "items":
@@ -175,14 +254,12 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
         ...(s.bg && s.bg !== "transparent" && !s.bleed ? { backgroundColor: s.bg } : {}),
         ...borderStyle(s),
       };
-      const ts = textStyle(s);
+      const ts = textStyle(s, base);
       return (
         <View style={[gap, { flexDirection: "row" }]} wrap={false}>
           {block.cells.map((c, i) => (
             <View key={i} style={[card, { marginRight: i < block.cells.length - 1 ? pt(12) : 0 }]}>
-              <Text style={[ts, { color: block.accent, fontSize: pt((s.size ?? 15) * 0.7), fontWeight: 700, letterSpacing: 1.2, marginBottom: pt(4) }]}>
-                {c.label.toUpperCase()}
-              </Text>
+              <Text style={[ts, label(c.label, size).style, { color: block.accent, marginBottom: pt(4) }]}>{label(c.label, size).text}</Text>
               <Text style={ts}>{c.text || " "}</Text>
             </View>
           ))}
@@ -194,12 +271,12 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
         { label: block.leftLabel, sig: signatures.find((x) => x.party === "freelancer"), name: names.left },
         { label: block.rightLabel, sig: signatures.find((x) => x.party === "client"), name: names.right },
       ];
-      const ts = textStyle(s);
+      const ts = textStyle(s, base);
       return (
         <View style={[gap, boxStyle(s), { flexDirection: "row" }]} wrap={false}>
           {cols.map((c, i) => (
             <View key={i} style={{ flex: 1, marginRight: i === 0 ? pt(32) : 0 }}>
-              <Text style={[ts, { fontSize: pt((s.size ?? 15) * 0.75), letterSpacing: 1, opacity: 0.6 }]}>{c.label.toUpperCase()}</Text>
+              <Text style={[ts, label(c.label, size).style, { opacity: 0.6 }]}>{label(c.label, size).text}</Text>
               <View style={{ height: pt(80), justifyContent: "flex-end", borderBottomWidth: 0.8, borderBottomColor: "#94a3b8" }}>
                 {c.sig?.signature_image ? (
                   <Image src={c.sig.signature_image} style={{ maxHeight: pt(72), maxWidth: "100%", objectFit: "contain", objectPosition: "left bottom" }} />
@@ -208,7 +285,7 @@ function PdfBlock({ block, signatures, names }: { block: Block; signatures: Sign
                 ) : null}
               </View>
               <Text style={[ts, { fontWeight: 700, marginTop: pt(6) }]}>{c.sig?.signer_name || c.name}</Text>
-              <Text style={[ts, { fontSize: pt((s.size ?? 15) * 0.8), opacity: 0.6 }]}>
+              <Text style={[ts, { fontSize: pt(size * 0.8), opacity: 0.6 }]}>
                 {c.sig ? `Signed ${formatDate(c.sig.signed_at)}` : "Date:"}
               </Text>
             </View>
@@ -255,8 +332,8 @@ export function DocPdf({
         }}
       >
         {doc.blocks.map((b, i) => {
-          const bleed = bleedStyle(b, p, i === 0);
-          const block = <PdfBlock key={b.id} block={b} signatures={signatures} names={names} />;
+          const bleed = bleedStyle(b, p, doc.blocks[i - 1]);
+          const block = <PdfBlock key={b.id} block={b} base={p.size} signatures={signatures} names={names} />;
           return bleed ? (
             <View key={b.id} style={bleed}>
               {block}

@@ -8,7 +8,7 @@
  * PAID / OVERDUE stamp lands there.
  */
 import type { Block, BlockStyle, Doc, FontId, LeafBlock } from "@/lib/doc/model";
-import { columns, divider, footerBand, heading, items, logoChip, PALETTES, row, spacer, text, type Palette } from "@/lib/doc/kit";
+import { columns, divider, footerBand, heading, items, label, logoChip, PALETTES, row, spacer, text, type Palette } from "@/lib/doc/kit";
 import type { TemplateMeta } from "@/lib/doc/templates";
 
 export interface InvoiceTemplateContext {
@@ -16,9 +16,6 @@ export interface InvoiceTemplateContext {
 }
 
 const page = (p: Palette, size = 14, padding = 56) => ({ bg: p.paper, color: p.ink, font: p.body, size, padding });
-
-/** Small spaced capitals above something bigger. */
-const label = (t: string, color: string, style: BlockStyle = {}) => text(t, { size: 11, bold: true, uppercase: true, letterSpacing: 2, color, ...style });
 
 /** Top left: the logo with the sender's name and contact line beside it. */
 function brand(ctx: InvoiceTemplateContext, o: { color: string; muted: string; font: FontId; size?: number; style?: BlockStyle }): Block {

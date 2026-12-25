@@ -1,8 +1,11 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { DOC_FONTS, fontStack, ITEMS_LOOKS, ROW_LAYOUTS, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle, type RowBlock, type VAlign } from "@/lib/doc/model";
-import type { Dict } from "@/lib/i18n";
+import { LookBar } from "@/components/doc/look-bar";
+import { ArtView } from "@/components/doc/doc-view";
+import type { Look } from "@/lib/doc/restyle";
+import { ART_PATTERNS, DOC_FONTS, fontStack, ITEMS_LOOKS, LIST_LOOKS, TABLE_LOOKS, ROW_LAYOUTS, SWATCHES, type Align, type Block, type BlockStyle, type BorderSide, type FontId, type PageStyle, type RowBlock, type VAlign } from "@/lib/doc/model";
+import type { Dict, Lang } from "@/lib/i18n";
 import { resizeImage } from "@/lib/image-resize";
 
 type T = Dict["builder"];
@@ -195,9 +198,29 @@ function Lines({ widths, justify }: { widths: number[]; justify: "start" | "cent
 
 // ---------------------------------------------------------------- panels
 
-export function PageInspector({ page, onChange, t }: { page: PageStyle; onChange: (p: Partial<PageStyle>) => void; t: T }) {
+export function PageInspector({
+  page,
+  onChange,
+  t,
+  look,
+  onLook,
+  script,
+  lang,
+}: {
+  page: PageStyle;
+  onChange: (p: Partial<PageStyle>) => void;
+  t: T;
+  /** Colours and lettering of the whole design. */
+  look: Look;
+  onLook: (look: Look) => void;
+  script: "latin" | "bengali";
+  lang: Lang;
+}) {
   return (
     <div className="space-y-5">
+      <h3 className="font-display text-base font-bold">{t.whole.title}</h3>
+      <LookBar look={look} onChange={onLook} script={script} lang={lang} t={t.whole} narrow />
+      <hr className="border-slate-200" />
       <h3 className="font-display text-base font-bold">{t.page}</h3>
       <ColorField label={t.pageBg} value={page.bg} onChange={(v) => onChange({ bg: v ?? "#ffffff" })} />
       <ColorField label={t.textColor} value={page.color} onChange={(v) => onChange({ color: v ?? "#1f2937" })} />
@@ -242,6 +265,37 @@ export function BlockInspector({
       {block.type === "image" && <ImageControls block={block} onBlock={onBlock} onStyle={onStyle} t={t} />}
 
       {block.type === "row" && <RowControls block={block} onBlock={onBlock} onStyle={onStyle} t={t} />}
+
+      {block.type === "art" && (
+        <>
+          <Field label={t.pattern}>
+            <div className="grid grid-cols-2 gap-2">
+              {ART_PATTERNS.map((pattern) => (
+                <button
+                  key={pattern}
+                  type="button"
+                  aria-pressed={block.pattern === pattern}
+                  aria-label={t.patterns[pattern]}
+                  onClick={() => onBlock({ pattern } as Partial<Block>)}
+                  className={`overflow-hidden rounded-lg text-xs font-semibold ${block.pattern === pattern ? "bg-brand-50 text-brand-800 ring-2 ring-brand-600" : "text-slate-600 ring-1 ring-slate-200 hover:ring-brand-400"}`}
+                >
+                  <span className="block h-12 overflow-hidden">
+                    <span className="block w-[794px] origin-top-left scale-[0.4]">
+                      <ArtView block={{ ...block, pattern, height: 120, style: { ...s, radius: 0 } }} />
+                    </span>
+                  </span>
+                  <span className="block py-1.5">{t.patterns[pattern]}</span>
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Slider label={t.height} value={block.height} min={40} max={600} step={10} onChange={(height) => onBlock({ height } as Partial<Block>)} />
+          <ColorField label={t.bg} value={s.bg} onChange={(bg) => onStyle({ bg })} none={t.none} />
+          <ColorField label={t.color1} value={s.color} onChange={(color) => onStyle({ color: color ?? "#2f7d62" })} />
+          <ColorField label={t.color2} value={block.accent} onChange={(accent) => onBlock({ accent: accent ?? "#e3c25a" } as Partial<Block>)} />
+          {!s.bleed && <Slider label={t.radius} value={s.radius ?? 0} min={0} max={60} onChange={(radius) => onStyle({ radius })} />}
+        </>
+      )}
 
       {block.type === "divider" && (
         <>
@@ -342,7 +396,7 @@ export function BlockInspector({
         </>
       )}
 
-      {!nested && (textual || block.type === "image" || block.type === "spacer" || block.type === "row") && block.type !== "signatures" && block.type !== "items" && (
+      {!nested && (textual || block.type === "image" || block.type === "spacer" || block.type === "row" || block.type === "art") && block.type !== "signatures" && block.type !== "items" && (
         <Field label={t.bleed}>
           <Seg
             value={s.bleed ? "on" : "off"}
@@ -364,6 +418,24 @@ export function BlockInspector({
               { v: "ul", label: "• • •" },
               { v: "ol", label: `1. 2. 3. ${t.ordered}` },
             ]}
+          />
+          <Seg
+            value={block.look ?? "dot"}
+            onChange={(look) => onBlock({ look } as Partial<Block>)}
+            options={LIST_LOOKS.map((v) => ({ v, label: t.listLooks[v] }))}
+          />
+        </Field>
+      )}
+      {block.type === "list" && block.look === "check" && (
+        <ColorField label={t.accent} value={block.accent} onChange={(accent) => onBlock({ accent: accent ?? "#006a4e" } as Partial<Block>)} />
+      )}
+
+      {block.type === "table" && (
+        <Field label={t.tableLook}>
+          <Seg
+            value={block.look ?? "grid"}
+            onChange={(look) => onBlock({ look } as Partial<Block>)}
+            options={TABLE_LOOKS.map((v) => ({ v, label: t.tableLooks[v] }))}
           />
         </Field>
       )}
@@ -430,7 +502,7 @@ export function BlockInspector({
             </>
           )}
           <Slider label={t.lineHeight} value={s.lineHeight ?? 1.5} min={0.9} max={2.6} step={0.05} unit="" onChange={(lineHeight) => onStyle({ lineHeight })} />
-          <Slider label={t.letterSpacing} value={s.letterSpacing ?? 0} min={-2} max={12} step={0.5} onChange={(letterSpacing) => onStyle({ letterSpacing })} />
+          <Slider label={t.letterSpacing} value={s.letterSpacing ?? 0} min={-6} max={12} step={0.5} onChange={(letterSpacing) => onStyle({ letterSpacing })} />
         </>
       )}
     </div>

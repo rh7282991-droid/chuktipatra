@@ -28,7 +28,7 @@ export default async function NewContractPage({ searchParams }: { searchParams: 
     <div className="space-y-5">
       <BackLink href={client ? `/clients/${client}` : "/contracts"}>{client ? t.back.replace("← ", "") : t.nav.contracts}</BackLink>
       <PageHeader title={s.title} />
-      <DesignStartForm t={s} tf={t.form} clients={clients} initialClientId={client} lang={lang} myTemplates={myTemplates} branding={branding} today={todayISO()} />
+      <DesignStartForm t={s} tl={t.builder.whole} tf={t.form} clients={clients} initialClientId={client} lang={lang} myTemplates={myTemplates} branding={branding} today={todayISO()} />
     </div>
   );
 }

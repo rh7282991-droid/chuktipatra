@@ -1,12 +1,11 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import { createDesignedContract, type FormState } from "@/app/actions/contracts";
-import { CurrencyToggle, DesignChoice, FORM_GRID, PaperPocket, Step } from "@/components/doc/form-kit";
-import type { SavedTemplate } from "@/components/doc/template-picker";
-import { IconArrowRight } from "@/components/icons";
-import { emptyDoc } from "@/lib/doc/model";
-import { buildTemplate } from "@/lib/doc/templates";
+import { chip, CurrencyToggle, FormEnd, Step } from "@/components/doc/form-kit";
+import { TemplatePicker, type SavedTemplate } from "@/components/doc/template-picker";
+import { NO_LOOK, type Look } from "@/lib/doc/restyle";
+import { TEMPLATES } from "@/lib/doc/templates";
 import { formatDate, shortMoney } from "@/lib/format";
 import type { Dict, Lang } from "@/lib/i18n";
 import { submitWithoutReset } from "@/lib/submit";
@@ -18,8 +17,11 @@ export interface PickClient {
   email: string;
 }
 
+const ADVANCES = [0, 30, 50, 100];
+
 export function DesignStartForm({
   t,
+  tl,
   tf,
   clients,
   initialClientId = "",
@@ -29,6 +31,7 @@ export function DesignStartForm({
   today,
 }: {
   t: Dict["builder"]["start"];
+  tl: Dict["builder"]["whole"];
   tf: Dict["form"];
   clients: PickClient[];
   initialClientId?: string;
@@ -41,6 +44,7 @@ export function DesignStartForm({
   const [state, action, pending] = useActionState<FormState, FormData>(createDesignedContract, {});
   // Start on the newest saved template if the user has one.
   const [template, setTemplate] = useState(myTemplates[0] ? `u:${myTemplates[0].id}` : "emerald");
+  const [look, setLook] = useState<Look>(NO_LOOK);
   const initial = clients.find((c) => c.id === initialClientId);
   // "" = nobody picked yet, "new" = typing a new client, otherwise a client id.
   const [pick, setPick] = useState(initial?.id ?? (clients.length ? "" : "new"));
@@ -49,33 +53,42 @@ export function DesignStartForm({
   const [project, setProject] = useState("");
   const [currency, setCurrency] = useState<Currency>("BDT");
   const [amount, setAmount] = useState("");
+  const [work, setWork] = useState("");
+  const [delivery, setDelivery] = useState("");
+  const [advance, setAdvance] = useState(50);
 
   const picked = clients.find((c) => c.id === pick);
   const name = picked ? picked.name : pick === "new" ? newName : "";
   const me = branding.business_name || branding.full_name || "Freelancer";
-  const doc = useMemo(
-    () =>
-      myTemplates.find((m) => `u:${m.id}` === template)?.doc ??
-      buildTemplate(template, {
-        title: project.trim() || t.docTitle,
-        clientName: name.trim() || t.sumClient,
-        freelancerName: me,
-        amount: Number(amount) || null,
-        currency,
-        date: formatDate(today),
-        logo: branding.logo,
-      }) ??
-      emptyDoc(),
-    [myTemplates, template, project, name, amount, currency, me, today, branding.logo, t],
-  );
-  const paper = { doc, names: { left: me, right: name.trim() } };
+  const meta = TEMPLATES.find((m) => m.id === template);
+  const monthly = Boolean(meta?.monthly);
+  /** The ready contracts write these answers into the text; a saved or blank one has its own. */
+  const ready = Boolean(meta);
+  /** Nothing left open in the text, so it skips the designer. */
+  const complete = ready && Number(amount) > 0 && work.trim() !== "" && (monthly || delivery !== "");
+  const typed = {
+    title: project,
+    clientName: name,
+    freelancerName: me,
+    amount: Number(amount) || null,
+    currency,
+    date: formatDate(today),
+    logo: branding.logo,
+    work: work
+      .split("\n")
+      .map((w) => w.trim())
+      .filter(Boolean),
+    delivery: delivery ? formatDate(delivery) : undefined,
+    advance,
+  };
   const err = (k: string) => state.fieldErrors?.[k] && <p className="mt-1 text-xs text-seal-700">{state.fieldErrors[k]}</p>;
 
   return (
-    <form onSubmit={submitWithoutReset(action)} className={FORM_GRID}>
+    <form onSubmit={submitWithoutReset(action)} className="space-y-5">
       <input type="hidden" name="template" value={template} />
       <input type="hidden" name="client_id" value={picked?.id ?? ""} />
       <input type="hidden" name="currency" value={currency} />
+      <input type="hidden" name="advance" value={advance} />
       {picked && (
         <>
           <input type="hidden" name="client_name" value={picked.name} />
@@ -163,7 +176,7 @@ export function DesignStartForm({
             </div>
             <div>
               <label className="label" htmlFor="total_amount">
-                {t.amount}
+                {monthly ? t.monthlyFee : t.amount}
               </label>
               <input
                 id="total_amount"
@@ -177,34 +190,82 @@ export function DesignStartForm({
                 placeholder="0"
                 className="input tabular-nums"
               />
-              <p className="hint mt-1">{t.amountHint}</p>
               {err("total_amount")}
             </div>
+            {ready && (
+              <>
+                <div>
+                  <label className="label" htmlFor="work">
+                    {monthly ? t.workMonthly : t.work}
+                  </label>
+                  <textarea
+                    id="work"
+                    name="work"
+                    rows={4}
+                    maxLength={4000}
+                    value={work}
+                    onChange={(e) => setWork(e.target.value)}
+                    placeholder={t.workPh}
+                    className="input"
+                  />
+                  <p className="hint mt-1">{t.workHint}</p>
+                </div>
+                {!monthly && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="label" htmlFor="delivery">
+                        {template === "royal" ? t.eventDate : t.delivery}
+                      </label>
+                      <input
+                        id="delivery"
+                        name="delivery"
+                        type="date"
+                        min={today}
+                        value={delivery}
+                        onChange={(e) => setDelivery(e.target.value)}
+                        className="input"
+                      />
+                    </div>
+                    <div>
+                      <p className="label">{t.advance}</p>
+                      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.advance}>
+                        {ADVANCES.map((a) => (
+                          <button key={a} type="button" role="radio" aria-checked={advance === a} onClick={() => setAdvance(a)} className={chip(advance === a)}>
+                            {`${a.toLocaleString(lang === "bn" ? "bn-BD" : "en-US")}%`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </Step>
 
         {/* 3. Design */}
         <Step n={3} title={t.c3} done>
-          <DesignChoice value={template} onChange={setTemplate} kind="contract" lang={lang} t={t} mine={myTemplates} paper={paper} />
+          <TemplatePicker
+            value={template}
+            onChange={setTemplate}
+            lang={lang}
+            t={{ ...t, templateHint: t.pickKind }}
+            tl={tl}
+            look={look}
+            onLook={setLook}
+            mine={myTemplates}
+            kind="contract"
+            logo={branding.logo}
+            typed={typed}
+          />
         </Step>
       </div>
 
-      <PaperPocket
-        paper={paper}
-        totalLabel={t.sumAmount}
-        total={Number(amount) > 0 ? shortMoney(Number(amount), currency) : t.sumEmpty}
-        rows={[
-          { label: t.sumClient, value: name.trim() || t.sumEmpty },
-          { label: t.sumProject, value: project.trim() || t.sumEmpty },
-        ]}
-        note={t.cNext1}
+      <FormEnd
+        rows={[{ label: monthly ? t.monthlyFee : t.sumAmount, value: Number(amount) > 0 ? shortMoney(Number(amount), currency) : t.sumEmpty }]}
+        note={complete ? t.cNext1 : t.cNextDesign}
         error={state.error}
-        submit={
-          <>
-            {t.create}
-            <IconArrowRight size={17} strokeWidth={2.4} />
-          </>
-        }
+        submit={t.create}
         disabled={pending}
       />
     </form>

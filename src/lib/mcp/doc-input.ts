@@ -5,12 +5,15 @@
  */
 import { z } from "zod";
 import {
+  ART_PATTERNS,
   emptyDoc,
   flatBlocks,
   FONT_IDS,
   hasLiveData,
   ITEMS_LOOKS,
+  LIST_LOOKS,
   newBlock,
+  TABLE_LOOKS,
   uid,
   type Block,
   type BlockStyle,
@@ -44,6 +47,8 @@ const leafInputs = [
     style,
     items: z.array(z.string().max(2000)).min(1).max(200),
     ordered: z.boolean().optional().describe("true = 1. 2. 3., false = bullets (default)"),
+    look: z.enum(LIST_LOOKS).optional().describe("check = a ticked circle before each point (a filled number when ordered); dot = plain (default)"),
+    accent: color.optional().describe("Colour of the ticks and numbers"),
   }),
   z.object({
     type: z.literal("table"),
@@ -54,6 +59,15 @@ const leafInputs = [
       .min(1)
       .max(200)
       .describe("Two-column table: bold label on the left, value on the right (fees, milestones, dates, timeline)."),
+    look: z.enum(TABLE_LOOKS).optional().describe("lines = only a hairline between rows (looks best); grid = a box around every cell (default)"),
+  }),
+  z.object({
+    type: z.literal("art"),
+    id,
+    style,
+    pattern: z.enum(ART_PATTERNS).describe("tiles = geometric shapes, rings = rising sun, pills = rounded bars, waves = flowing lines, dots = halftone, jamdani = woven Bangladeshi motif"),
+    height: z.number().min(20).max(700).optional().describe("px, default 180"),
+    accent: color.optional().describe("Second colour; style.color is the first, style.bg what lies behind. style.bleed = edge to edge."),
   }),
   z.object({
     type: z.literal("columns"),
@@ -198,9 +212,11 @@ export async function buildDoc(
       case "text":
         return { id: blockId, type: b.type, text: b.text, style: st };
       case "list":
-        return { id: blockId, type: "list", items: b.items, ordered: b.ordered ?? false, style: st };
+        return { id: blockId, type: "list", items: b.items, ordered: b.ordered ?? false, ...(b.look ? { look: b.look } : {}), ...(b.accent ? { accent: b.accent } : {}), style: st };
       case "table":
-        return { id: blockId, type: "table", rows: b.rows.map((r) => [r.label, r.value] as [string, string]), style: st };
+        return { id: blockId, type: "table", rows: b.rows.map((r) => [r.label, r.value] as [string, string]), ...(b.look ? { look: b.look } : {}), style: st };
+      case "art":
+        return { id: blockId, type: "art", pattern: b.pattern, height: b.height ?? 180, accent: b.accent ?? "#e3c25a", style: st };
       case "columns":
         return { id: blockId, type: "columns", cells: b.cells, accent: b.accent ?? "#006a4e", style: st };
       case "image": {
@@ -281,7 +297,7 @@ export async function buildDoc(
 function blockToInput(b: Block): Record<string, unknown> {
   switch (b.type) {
     case "table":
-      return { type: b.type, id: b.id, style: b.style, rows: b.rows.map(([label, value]) => ({ label, value })) };
+      return { type: b.type, id: b.id, style: b.style, look: b.look, rows: b.rows.map(([label, value]) => ({ label, value })) };
     case "image":
       return { type: b.type, id: b.id, style: b.style, src: "keep", width: b.width };
     case "divider":

@@ -84,11 +84,13 @@ export default async function SignPage({ params }: { params: Promise<{ token: st
       </div>
 
       {contract.doc ? (
-        <DocView
-          doc={contract.doc}
-          signatures={shared.signatures}
-          names={{ left: freelancerName || branding.full_name, right: contract.client_name }}
-        />
+        <div className="paper-fit">
+          <DocView
+            doc={contract.doc}
+            signatures={shared.signatures}
+            names={{ left: freelancerName || branding.full_name, right: contract.client_name }}
+          />
+        </div>
       ) : (
         <AgreementDocument contract={contract} branding={branding} signatures={shared.signatures} />
       )}

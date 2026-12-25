@@ -53,6 +53,7 @@ export default async function NewInvoicePage({
         <InvoiceForm
           t={t.invoices}
           tStart={t.builder.start}
+          tl={t.builder.whole}
           lang={lang}
           myTemplates={(savedRes.data ?? []) as SavedTemplate[]}
           contracts={contracts}

@@ -26,6 +26,7 @@ export default async function NewProposalPage({ searchParams }: { searchParams: 
         t={t.proposals}
         ti={t.invoices}
         tStart={t.builder.start}
+        tl={t.builder.whole}
         lang={lang}
         myTemplates={(savedRes.data ?? []) as SavedTemplate[]}
         myContractTemplates={(contractTplRes.data ?? []) as { id: string; name: string }[]}

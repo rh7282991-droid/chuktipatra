@@ -35,8 +35,9 @@ A4, 794 px wide. page = { bg, color, font, size, padding }. padding 52–64 give
 ## Blocks (top to bottom)
 - heading { text } — titles. Use \\n for a second line.
 - text { text } — paragraphs, overlines, captions, notes.
-- list { items, ordered } — deliverables, terms.
-- table { rows: [{label, value}] } — two columns, bold label left (timeline, milestones, terms).
+- list { items, ordered, look, accent } — deliverables, terms. look: "check" puts a ticked circle in the accent colour before each point (a filled number when ordered).
+- table { rows: [{label, value}], look } — two columns, bold label left (timeline, milestones, terms). look: "lines" draws only hairlines between the rows and looks best.
+- art { pattern, height, accent } — a strip of drawn cover art: tiles | rings | pills | waves | dots | jamdani. style.bg = what lies behind, style.color = first colour, accent = second. With style.bleed it runs edge to edge; next to a cover band give it the same bg.
 - columns { cells: [{label, text}] (1–4), accent } — cards side by side: small coloured label over its text. Use for key facts (Prepared for / Date / Total), stats, packages, contact details.
 - image { url | src, width } — url = any public https PNG/JPEG/WebP; the server downloads it. A cover photo: width 100 + style.bleed.
 - logo { width } — the freelancer's own logo from Settings (errors if they have none: then leave it out).
@@ -64,7 +65,8 @@ ${PALETTE_TEXT}
 2. Key facts right under the cover: columns with 3 cells on a soft tint {bg: soft, padding 16, radius 12, size 13, bold}, accent = palette accent.
 3. Numbered sections: spacer 14, text "01 — Scope" {color: accent, size 11, bold, uppercase, letterSpacing 3}, heading {font: display, size 22, color: ink}.
 4. Callout for payment terms or a promise: text {bg: soft, padding 18, borderWidth 4, borderSide: left, borderColor: accent, radius 6}.
-5. Clean tables: { borderWidth 1, borderSide: bottom, borderColor: line, padding 10 } instead of boxed grids.
+5. Clean tables: look "lines" with { borderColor: line, padding 12 } instead of boxed grids.
+5b. Contract clauses: a row with 32 + 68 columns: a small number and the clause title on the left, the words on the right, a thin divider above each.
 6. Footer band (last block): text {bleed, bg: band, color: onBand, padding 18, align center, size 11, letterSpacing 1} with contact details.
 7. Header row: row { valign: center, columns: [{ width: 78, blocks: [overline text, title heading] }, { width: 22, blocks: [logo {width: 70, style {align: right}}] }] } — title on the left, logo on the right (also inside a cover band: give the row style { bleed: true, bg: band, padding: 0 }). Also good: photo beside a paragraph, two-column "About us / Why us", contact details in 3 columns.
 8. Editorial variant (no band): overline text, very large serif heading (size 44+), italic subtitle, a short accent divider, facts as columns with padding 0.
