@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar, EmptyState, PageHeader } from "@/components/crm-ui";
 import { DocList, Steps, type Tone } from "@/components/doc-list";
@@ -8,6 +9,8 @@ import { getDict } from "@/lib/i18n";
 import { balance, invoiceState, received, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Client, ClientStatus, Currency } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ক্লায়েন্ট" };
 
 type Money = { client_id: string | null; total: number; paid_amount: number; currency: Currency; status: "unpaid" | "paid"; due_date: string };
 

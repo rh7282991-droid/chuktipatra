@@ -1,7 +1,7 @@
 
 export type Lang = "bn" | "en";
 
-const bn = {
+export const bn = {
   appName: "চুক্তিপত্র",
   tagline: "ক্লায়েন্টের সাথে চুক্তি বানান, লিংক পাঠান, অনলাইনে সাইন করান।",
   login: "লগইন",
@@ -355,11 +355,11 @@ const bn = {
     deny: "বাতিল",
     revokeNote: "যখন খুশি সেটিংস থেকে ডিসকানেক্ট করতে পারবেন।",
     errorTitle: "এই লিংক দিয়ে কানেক্ট করা যাচ্ছে না",
-    errorText: "লিংকটা পুরোনো, বা পুরোটা আসেনি। Claude-এ ফিরে গিয়ে আবার \"Connect\" চাপুন।",
+    errorText: "লিংকটা পুরোনো, বা পুরোটা আসেনি। যে অ্যাপ থেকে এসেছেন, সেখানে গিয়ে আবার \"Connect\" চাপুন।",
   },
   mcp: {
-    title: "Claude দিয়ে চুক্তি, ইনভয়েস বানান",
-    subtitle: "একবার কানেক্ট করুন। তারপর Claude-কে বললেই আপনার অ্যাকাউন্টে চুক্তি, প্রপোজাল বা ইনভয়েস বানিয়ে দেবে।",
+    title: "Claude বা ChatGPT দিয়ে চুক্তি, ইনভয়েস বানান",
+    subtitle: "একবার কানেক্ট করুন। তারপর মুখে বা লিখে বললেই আপনার অ্যাকাউন্টে চুক্তি, প্রপোজাল বা ইনভয়েস বানিয়ে দেবে।",
     failed: "কাজটা হয়নি। আবার চেষ্টা করুন।",
     name: "Key-এর নাম",
     namePh: "যেমন: আমার ল্যাপটপের Claude",
@@ -374,23 +374,35 @@ const bn = {
     lastUsed: "শেষ কবে ব্যবহার হয়েছে",
     never: "একবারও না",
     delete: "বাদ দিন",
-    confirmDelete: "এই key বাদ দেবেন? যে Claude এটা দিয়ে চলছে, সেটা আর কাজ করবে না।",
+    confirmDelete: "এই key বাদ দেবেন? যে অ্যাপ এটা দিয়ে চলছে, সেটা আর কাজ করবে না।",
     tooMany: "১০টার বেশি key রাখা যায় না। পুরোনো একটা বাদ দিন।",
     codeTitle: "Claude Code-এ যোগ করতে টার্মিনালে এটা চালান",
     desktopTitle: "Claude Desktop-এ যোগ করতে claude_desktop_config.json-এ বসান (Node.js লাগবে)",
     keyHere: "<আপনার-key>",
-    tryTitle: "তারপর Claude-কে এভাবে বলুন",
+    tryTitle: "তারপর এভাবে বলুন",
     tryExample: "\"Nova Studio-র জন্য একটা ওয়েবসাইট ডিজাইনের চুক্তি বানাও। হেডিং গাঢ় সবুজ, সাথে কাজের লিস্ট আর পেমেন্টের টেবিল দিও।\"",
-    connectTitle: "সবচেয়ে সহজ: Claude-এ \"Connect\" চাপুন",
-    connectBadge: "এটাই ভালো",
-    connectText: "key লাগবে না। claude.ai, Claude-এর ফোন অ্যাপ আর Desktop অ্যাপ, সব জায়গায় কাজ করে।",
-    connectSteps: ["Claude খুলে Settings → Connectors-এ যান।", "\"Add custom connector\" চাপুন, নাম দিন Chuktipatra, আর নিচের লিংকটা বসান।", "\"Connect\" চাপুন, চুক্তিপত্রে লগইন করে \"অনুমতি দিন\" চাপুন। ব্যস, হয়ে গেল!"],
+    connect: {
+      pick: "কোনটা ব্যবহার করেন?",
+      claude: {
+        steps: ["Claude খুলে Settings → Connectors-এ যান।", "\"Add custom connector\" চাপুন, নাম দিন Chuktipatra, আর নিচের লিংকটা বসান।", "\"Connect\" চাপুন, চুক্তিপত্রে লগইন করে \"অনুমতি দিন\" চাপুন। ব্যস, হয়ে গেল!"],
+        note: "key লাগবে না। claude.ai, Claude-এর ফোন অ্যাপ আর Desktop অ্যাপ, সব জায়গায় কাজ করে।",
+      },
+      chatgpt: {
+        steps: [
+          "কম্পিউটারের ব্রাউজারে chatgpt.com/plugins খুলুন।",
+          "প্লাস (+) চেপে \"Add custom MCP server\" নিন। নাম দিন Chuktipatra, আর \"Server URL\" ঘরে নিচের লিংকটা বসান।",
+          "Authentication-এ OAuth রাখুন। নিচের সতর্কতায় রাজি হয়ে \"Create as a plugin\" চাপুন, তারপর Install করুন।",
+          "চুক্তিপত্রে লগইন করে \"অনুমতি দিন\" চাপুন। এরপর চ্যাটে @ লিখে Chuktipatra বেছে নিন।",
+        ],
+        note: "যোগ করতে হয় chatgpt.com থেকে, ফোনের অ্যাপ থেকে না। ChatGPT-র ফ্রি অ্যাকাউন্টে এই অপশন না-ও থাকতে পারে।",
+      },
+    },
     advancedTitle: "অন্যভাবে: API key দিয়ে (Claude Code / ডেভেলপারদের জন্য)",
     appsTitle: "কানেক্ট করা অ্যাপ",
     appsNone: "এখনো কোনো অ্যাপ কানেক্ট করা হয়নি।",
     appsConnected: "কানেক্ট হয়েছে",
     disconnect: "ডিসকানেক্ট করুন",
-    confirmDisconnect: "এই অ্যাপ ডিসকানেক্ট করবেন? আবার চালাতে চাইলে Claude থেকে নতুন করে Connect করতে হবে।",
+    confirmDisconnect: "এই অ্যাপ ডিসকানেক্ট করবেন? আবার চালাতে চাইলে নতুন করে Connect করতে হবে।",
   },
   builder: {
     start: {
@@ -837,7 +849,7 @@ const bn = {
 
     settings: {
       title: "সেটিংস",
-      tabs: { business: "ব্যবসা", account: "অ্যাকাউন্ট", claude: "Claude" },
+      tabs: { business: "ব্যবসা", account: "অ্যাকাউন্ট", claude: "Claude ও ChatGPT" },
       noName: "নাম দেননি",
       filled: "{all}টার মধ্যে {n}টা দিয়েছেন",
       filledAll: "সব তথ্য দেওয়া আছে",
@@ -964,7 +976,7 @@ const bn = {
         name: "বিজনেস",
         price: "৳১,০০০",
         who: "নিয়মিত ক্লায়েন্ট আসে, বা ছোট এজেন্সি।",
-        items: ["যত খুশি ক্লায়েন্টের কাজ", "স্টার্টারের সবকিছু", "নিজের ডিজাইন টেমপ্লেট করে রাখা", "বাকি টাকার রিমাইন্ডার", "Claude AI দিয়ে চুক্তি, ইনভয়েস বানানো"],
+        items: ["যত খুশি ক্লায়েন্টের কাজ", "স্টার্টারের সবকিছু", "নিজের ডিজাইন টেমপ্লেট করে রাখা", "বাকি টাকার রিমাইন্ডার", "Claude বা ChatGPT দিয়ে চুক্তি, ইনভয়েস বানানো"],
       },
     },
     end: "পরের কাজের আগে, একটা সাইন।",
@@ -1519,11 +1531,11 @@ const en: Dict = {
     deny: "Cancel",
     revokeNote: "You can disconnect it any time from Settings.",
     errorTitle: "This connect link doesn't work",
-    errorText: "The link is incomplete or out of date. Go back to Claude and press \"Connect\" again.",
+    errorText: "The link is incomplete or out of date. Go back to the app you came from and press \"Connect\" again.",
   },
   mcp: {
-    title: "Make documents with Claude",
-    subtitle: "Connect once, then just ask Claude for a contract, proposal or invoice in your account.",
+    title: "Make documents with Claude or ChatGPT",
+    subtitle: "Connect once, then just ask for a contract, proposal or invoice in your account.",
     failed: "That didn't work. Please try again.",
     name: "Key name",
     namePh: "e.g. Claude on my laptop",
@@ -1538,23 +1550,35 @@ const en: Dict = {
     lastUsed: "Last used",
     never: "Never",
     delete: "Revoke",
-    confirmDelete: "Revoke this key? Any Claude using it will stop working.",
+    confirmDelete: "Revoke this key? Any app using it will stop working.",
     tooMany: "You can keep at most 10 keys. Revoke an old one first.",
     codeTitle: "To add it to Claude Code, run in a terminal",
     desktopTitle: "To add it to Claude Desktop, put this in claude_desktop_config.json (needs Node.js)",
     keyHere: "<your-key>",
-    tryTitle: "Then ask Claude something like",
+    tryTitle: "Then ask something like",
     tryExample: "\"Make a website design contract for Nova Studio — dark green heading, a list of the work, and a payment table.\"",
-    connectTitle: "Easiest: press \"Connect\" in Claude",
-    connectBadge: "Recommended",
-    connectText: "No key needed. Works on claude.ai, the Claude phone app and the desktop app.",
-    connectSteps: ["Open Claude and go to Settings → Connectors.", "Press \"Add custom connector\", name it Chuktipatra and paste the link below.", "Press \"Connect\", log in to Chuktipatra and press \"Allow\". That's it!"],
+    connect: {
+      pick: "Which one do you use?",
+      claude: {
+        steps: ["Open Claude and go to Settings → Connectors.", "Press \"Add custom connector\", name it Chuktipatra and paste the link below.", "Press \"Connect\", log in to Chuktipatra and press \"Allow\". That's it!"],
+        note: "No key needed. Works on claude.ai, the Claude phone app and the desktop app.",
+      },
+      chatgpt: {
+        steps: [
+          "On a computer, open chatgpt.com/plugins in your browser.",
+          "Press plus (+), then \"Add custom MCP server\". Name it Chuktipatra and paste the link below as the \"Server URL\".",
+          "Keep Authentication on OAuth. Accept the warning, press \"Create as a plugin\", then install it.",
+          "Log in to Chuktipatra and press \"Allow\". After that, type @ in a chat and pick Chuktipatra.",
+        ],
+        note: "It is added on chatgpt.com, not in the phone app. Free ChatGPT accounts may not have this option.",
+      },
+    },
     advancedTitle: "Another way: with an API key (Claude Code / developers)",
     appsTitle: "Connected apps",
     appsNone: "No apps connected yet.",
     appsConnected: "Connected",
     disconnect: "Disconnect",
-    confirmDisconnect: "Disconnect this app? To use it again you'll need to Connect it in Claude once more.",
+    confirmDisconnect: "Disconnect this app? To use it again you'll need to connect it once more.",
   },
   builder: {
     start: {
@@ -2001,7 +2025,7 @@ const en: Dict = {
 
     settings: {
       title: "Settings",
-      tabs: { business: "Business", account: "Account", claude: "Claude" },
+      tabs: { business: "Business", account: "Account", claude: "Claude & ChatGPT" },
       noName: "No name yet",
       filled: "{n} of {all} details filled in",
       filledAll: "All details filled in",

@@ -7,9 +7,10 @@ import { TrackOpen } from "@/components/track-open";
 import { getBranding } from "@/lib/branding";
 import { findRow } from "@/lib/supabase/admin";
 import type { Invoice } from "@/lib/types";
+import { sharedPage } from "@/lib/seo";
 
 // Keep the private link out of search engines.
-export const metadata: Metadata = { title: "Invoice", robots: { index: false, follow: false } };
+export const metadata: Metadata = sharedPage("Invoice", "Open the link to see your invoice.");
 
 /** The client's view of an invoice: no account needed, the link is the key. */
 export default async function PublicInvoicePage({ params }: { params: Promise<{ token: string }> }) {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { bn } from "@/components/admin/bits";
 import { PlanForm } from "@/components/admin/plan-form";
 import { PageHeader } from "@/components/crm-ui";
@@ -7,6 +8,8 @@ import { shortMoney } from "@/lib/format";
 import { getPlans } from "@/lib/plan";
 import { adminText } from "@/lib/admin-text";
 import { planText, put } from "@/lib/plan-text";
+
+export const metadata: Metadata = { title: adminText.plans.title };
 
 const t = adminText.plans;
 

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -19,6 +20,8 @@ import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { Client, Deal, Invoice, Proposal } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ক্লায়েন্ট" };
 
 type InvoiceRow = Pick<Invoice, "id" | "number" | "title" | "total" | "paid_amount" | "currency" | "status" | "due_date">;
 type ProposalRow = Pick<Proposal, "id" | "title" | "total" | "currency" | "status" | "valid_until">;

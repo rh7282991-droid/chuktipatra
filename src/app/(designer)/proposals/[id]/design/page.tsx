@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DocBuilder } from "@/components/doc/builder";
 import { getBranding } from "@/lib/branding";
@@ -5,6 +6,9 @@ import { proposalData } from "@/lib/doc/proposal-fields";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { Proposal } from "@/lib/types";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "প্রপোজালের ডিজাইন", robots: NO_INDEX };
 
 /** Full-width proposal designer (drafts only: a sent proposal is what the client reads). */
 export default async function ProposalDesignPage({ params }: { params: Promise<{ id: string }> }) {

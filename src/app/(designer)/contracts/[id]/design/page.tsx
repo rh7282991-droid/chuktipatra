@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DocBuilder } from "@/components/doc/builder";
 import { getBranding } from "@/lib/branding";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { Contract } from "@/lib/types";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "চুক্তির ডিজাইন", robots: NO_INDEX };
 
 /** Full-width designer (outside the sidebar layout). */
 export default async function DesignPage({ params }: { params: Promise<{ id: string }> }) {

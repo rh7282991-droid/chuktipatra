@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,9 +7,18 @@ import { Process } from "@/components/process";
 import { IconCheck } from "@/components/icons";
 import { getDict } from "@/lib/i18n";
 import { getPlans } from "@/lib/plan";
+import { publicPage, siteData } from "@/lib/seo";
 import { getUser } from "@/lib/supabase/server";
 
 const serif = "font-[family-name:var(--font-serif-bn)] font-bold";
+
+const ABOUT = "ফ্রিল্যান্সার আর ছোট এজেন্সির জন্য। প্রপোজাল পাঠান, ক্লায়েন্টকে দিয়ে মোবাইলেই কন্ট্রাক্ট সাইন করান, অ্যাডভান্সের ইনভয়েস পাঠান। ফ্রিতেই শুরু করা যায়।";
+
+export const metadata: Metadata = publicPage({
+  path: "/",
+  title: "চুক্তিপত্র (Chuktipatra): অনলাইন কন্ট্রাক্ট, প্রপোজাল আর ইনভয়েস",
+  description: ABOUT,
+});
 
 /** One problem, one fix, one button. */
 export default async function Home() {
@@ -30,6 +40,7 @@ export default async function Home() {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: siteData(ABOUT, saved) }} />
       {/* ---------------- The problem ---------------- */}
       <section className="relative overflow-hidden bg-[#070808] text-white">
         <div className="relative h-[21rem] sm:h-[30rem] lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[74%]">

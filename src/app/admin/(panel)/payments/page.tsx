@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 /* eslint-disable @next/next/no-img-element -- private picture from our own route */
 import Link from "next/link";
 import { AccessLine, bn } from "@/components/admin/bits";
@@ -10,6 +11,8 @@ import { dhakaDate, todayISO } from "@/lib/invoices";
 import { addMonths, REQUEST_COLUMNS, type Access, type PlanRequest } from "@/lib/plan";
 import { adminText } from "@/lib/admin-text";
 import { planText, put } from "@/lib/plan-text";
+
+export const metadata: Metadata = { title: adminText.payments.title };
 
 const t = adminText.payments;
 const STATES = ["pending", "approved", "rejected"] as const;

@@ -54,6 +54,8 @@ export function authorizationServerMetadata(origin: string) {
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     client_id_metadata_document_supported: true,
+    // Every answer we send back carries `iss`; ChatGPT then uses its one fixed callback address.
+    authorization_response_iss_parameter_supported: true,
     service_documentation: origin,
   };
 }

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
@@ -21,6 +22,8 @@ import { nextReminderDate } from "@/lib/reminders";
 import { siteUrl } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
 import type { Invoice, InvoicePayment as Payment, InvoiceReminder } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ইনভয়েস" };
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

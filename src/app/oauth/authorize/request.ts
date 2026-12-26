@@ -59,8 +59,6 @@ export async function checkRequest(r: AuthRequest, origin: string): Promise<Chec
   }
   // RFC 8707: the token is only for our MCP endpoint.
   if (r.resource && !r.resource.startsWith(origin)) return fail("invalid_target", "Unknown resource.");
-  const asked = r.scope.split(/\s+/).filter(Boolean);
-  if (asked.some((s) => s !== SCOPE)) return fail("invalid_scope", `Only the "${SCOPE}" scope is available.`);
-
+  // There is one scope. Apps may ask for others too (openid, offline_access); the token says what they got.
   return { kind: "ok", client, scope: SCOPE };
 }

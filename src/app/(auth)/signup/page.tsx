@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { signUp } from "@/app/actions/auth";
 import { AuthForm } from "@/components/auth-form";
 import { GoogleSignIn } from "@/components/google-button";
 import { getDict } from "@/lib/i18n";
+import { publicPage } from "@/lib/seo";
+
+export const metadata: Metadata = publicPage({
+  path: "/signup",
+  title: "ফ্রি অ্যাকাউন্ট খুলুন | চুক্তিপত্র (Chuktipatra)",
+  description: "ফ্রিতে অ্যাকাউন্ট খুলে প্রথম কন্ট্রাক্ট বানান। ক্লায়েন্ট লিংকে ক্লিক করে মোবাইলেই সাইন করবেন, আপনি পাবেন অ্যাডভান্সের ইনভয়েস।",
+});
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { t } = await getDict();

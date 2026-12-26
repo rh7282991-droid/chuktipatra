@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = { title: "পেজটা পাওয়া যায়নি" };
 
 /** In both languages: clients abroad open these links too. */
 export default function NotFound() {

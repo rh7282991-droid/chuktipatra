@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BackLink, PageHeader } from "@/components/crm-ui";
 import { DesignStartForm, type PickClient } from "@/components/doc/start-form";
 import type { SavedTemplate } from "@/components/doc/template-picker";
@@ -6,6 +7,8 @@ import { Gated } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { createClient, getUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "নতুন চুক্তি" };
 
 export default async function NewContractPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
   const { t, lang } = await getDict();

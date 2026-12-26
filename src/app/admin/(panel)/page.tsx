@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessLine, bn } from "@/components/admin/bits";
 import { PageHeader } from "@/components/crm-ui";
@@ -8,6 +9,8 @@ import { dhakaDate, todayISO } from "@/lib/invoices";
 import { addMonths, daysLeft, getPaySettings, getPlans } from "@/lib/plan";
 import { adminText } from "@/lib/admin-text";
 import { planText, put } from "@/lib/plan-text";
+
+export const metadata: Metadata = { title: adminText.home.title };
 
 const t = adminText.home;
 /** A colour per package, in the order the packages stand. */

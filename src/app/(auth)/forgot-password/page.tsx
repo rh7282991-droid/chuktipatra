@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ForgotPasswordForm } from "@/components/password-forms";
 import { getDict } from "@/lib/i18n";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "নতুন পাসওয়ার্ড নিন", robots: NO_INDEX };
 
 export default async function ForgotPasswordPage() {
   const { t } = await getDict();

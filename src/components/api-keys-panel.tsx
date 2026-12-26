@@ -41,10 +41,16 @@ export interface ConnectedApp {
   last_used_at: string | null;
 }
 
+const AI_APPS = [
+  { key: "claude", name: "Claude" },
+  { key: "chatgpt", name: "ChatGPT" },
+] as const;
+
 export function ApiKeysPanel({ keys, apps, mcpUrl, locale, t }: { keys: ApiKeyRow[]; apps: ConnectedApp[]; mcpUrl: string; locale: string; t: Dict["mcp"] }) {
   const [state, action, pending] = useActionState<ApiKeyState, FormData>(createApiKey, {});
   const [removing, startRemove] = useTransition();
   const [failed, setFailed] = useState(false);
+  const [ai, setAi] = useState<(typeof AI_APPS)[number]["key"]>("claude");
   const remove = (action: (id: string) => Promise<boolean>, id: string) => startRemove(async () => setFailed(!(await action(id))));
   const key = state.key ?? t.keyHere;
 
@@ -63,7 +69,8 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, locale, t }: { keys: ApiKeyRo
     2,
   );
 
-  const removeButton = "ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-seal-700 transition-colors hover:bg-seal-50";
+  const removeButton =
+    "ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-seal-700 transition-colors hover:bg-seal-50";
   const used = (at: string | null) => `${t.lastUsed} ${at ? formatDate(at) : t.never}`;
 
   return (
@@ -76,8 +83,22 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, locale, t }: { keys: ApiKeyRo
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 min-[70rem]:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
         <Card title={t.title} sub={t.subtitle}>
-          <ol className="border-t border-line px-5 pt-6 pb-1 sm:px-6">
-            {t.connectSteps.map((step, i) => (
+          <fieldset className="border-t border-line px-5 pt-5 sm:px-6">
+            <legend className="sr-only">{t.connect.pick}</legend>
+            <div className="grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-paper-dark p-1">
+              {AI_APPS.map((a) => (
+                <label
+                  key={a.key}
+                  className="cursor-pointer rounded-lg py-2.5 text-center text-[15px] font-semibold text-slate-600 transition-colors has-checked:bg-brand-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600"
+                >
+                  <input type="radio" name="ai-app" className="sr-only" checked={ai === a.key} onChange={() => setAi(a.key)} />
+                  {a.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <ol className="px-5 pt-6 pb-1 sm:px-6">
+            {t.connect[ai].steps.map((step, i) => (
               <li key={step} className="group/step relative flex gap-4 pb-6">
                 {/* The line that leads on to the next step. */}
                 <span aria-hidden className="absolute top-9 bottom-1 left-4 w-px -translate-x-1/2 bg-brand-200 group-last/step:hidden" />
@@ -95,7 +116,7 @@ export function ApiKeysPanel({ keys, apps, mcpUrl, locale, t }: { keys: ApiKeyRo
               </li>
             ))}
           </ol>
-          <p className="border-t border-line bg-paper px-5 py-3.5 text-[13px] text-slate-600 sm:px-6">{t.connectText}</p>
+          <p className="border-t border-line bg-paper px-5 py-3.5 text-[13px] text-slate-600 sm:px-6">{t.connect[ai].note}</p>
         </Card>
 
         <div className="space-y-5">

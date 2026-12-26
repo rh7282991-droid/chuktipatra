@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { IconCheck, IconShield } from "@/components/icons";
@@ -7,6 +8,9 @@ import { getUser } from "@/lib/supabase/server";
 import { approve, deny } from "./actions";
 import { publicOrigin } from "@/lib/platform";
 import { checkRequest, FIELDS, readRequest } from "./request";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "কানেক্ট করুন", robots: NO_INDEX };
 
 export const dynamic = "force-dynamic";
 

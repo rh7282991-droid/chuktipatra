@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiKeysPanel, type ConnectedApp } from "@/components/api-keys-panel";
@@ -16,6 +17,8 @@ import { todayISO } from "@/lib/invoices";
 import { hasPassword } from "@/lib/password";
 import { publicOrigin } from "@/lib/platform";
 import { createClient, currentShard } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "সেটিংস" };
 
 const TABS = ["business", "account", "claude"] as const;
 

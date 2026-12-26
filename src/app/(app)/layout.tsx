@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions/auth";
 import { SideNav, type NavLabels } from "@/components/app-nav";
@@ -14,6 +15,9 @@ import { adminText } from "@/lib/admin-text";
 import { planText, put } from "@/lib/plan-text";
 import { fromAll } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { robots: NO_INDEX };
 
 type Me = { full_name: string | null; business_name: string | null; email: string | null };
 

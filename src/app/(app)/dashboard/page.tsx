@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/crm-ui";
 import { IncomeChart, StatusChart, type MonthPoint, type StatusRow } from "@/components/dashboard-charts";
@@ -9,6 +10,8 @@ import { balance, invoiceState, todayISO, type PaymentRow } from "@/lib/invoices
 import { proposalState } from "@/lib/proposals";
 import { createClient } from "@/lib/supabase/server";
 import type { Currency, DealStage, Invoice, Proposal } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ড্যাশবোর্ড" };
 
 type InvoiceRow = Pick<Invoice, "id" | "total" | "paid_amount" | "currency" | "status" | "due_date">;
 type ContractRow = { total_amount: number; currency: Currency; status: string };

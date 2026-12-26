@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/crm-ui";
 import { DocList, PaidBar, Sheet, type Tone } from "@/components/doc-list";
@@ -9,6 +10,8 @@ import { getDict, type Dict } from "@/lib/i18n";
 import { balance, daysBetween, invoiceRef, invoiceState, isPartlyPaid, received, summarize, todayISO, type PaymentRow } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Invoice, InvoiceState } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ইনভয়েস" };
 
 const STATES: InvoiceState[] = ["unpaid", "overdue", "paid"];
 const DOT: Record<InvoiceState, string> = { unpaid: "bg-amber-500", overdue: "bg-seal-500", paid: "bg-brand-500" };

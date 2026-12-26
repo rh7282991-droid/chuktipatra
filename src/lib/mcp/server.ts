@@ -471,7 +471,7 @@ export function createChuktipatraServer(ownerId: string, db: SupabaseClient) {
         if (contractId) await db.from("contracts").delete().eq("id", contractId).eq("owner_id", ownerId).eq("status", "draft");
         return fail(`Could not save the proposal: ${error?.message ?? "unknown error"}`);
       }
-      await logActivity(db, ownerId, client.clientId, "note", `Proposal drafted with Claude: ${args.title.trim()} · ${formatMoney(total, currency)}`);
+      await logActivity(db, ownerId, client.clientId, "note", `Proposal drafted with AI: ${args.title.trim()} · ${formatMoney(total, currency)}`);
       return json({
         id: data.id,
         status: "draft",
@@ -662,7 +662,7 @@ export function createChuktipatraServer(ownerId: string, db: SupabaseClient) {
         ownerId,
         client.clientId,
         "payment",
-        `Invoice created with Claude: ${invoiceRef(created.number)} · ${args.title.trim()} · ${formatMoney(total, currency)}`,
+        `Invoice created with AI: ${invoiceRef(created.number)} · ${args.title.trim()} · ${formatMoney(total, currency)}`,
       );
       return json({
         id: created.id,

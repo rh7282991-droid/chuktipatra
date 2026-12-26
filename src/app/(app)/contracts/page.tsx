@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CONTRACT_STAGES, ContractTable, type ContractRow } from "@/components/contract-table";
 import { EmptyState, PageHeader } from "@/components/crm-ui";
@@ -7,6 +8,8 @@ import { totalLine } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractStatus } from "@/lib/types";
+
+export const metadata: Metadata = { title: "চুক্তি" };
 
 const DOT: Record<ContractStatus, string> = { draft: "bg-slate-400", sent: "bg-amber-500", signed: "bg-brand-500" };
 

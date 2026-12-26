@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/crm-ui";
 import { DocList, Sheet, Steps, type Tone } from "@/components/doc-list";
@@ -10,6 +11,8 @@ import { daysBetween, todayISO } from "@/lib/invoices";
 import { proposalState } from "@/lib/proposals";
 import { createClient } from "@/lib/supabase/server";
 import type { Proposal, ProposalState } from "@/lib/types";
+
+export const metadata: Metadata = { title: "প্রপোজাল" };
 
 type ProposalRow = Pick<
   Proposal,

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessLine, bn } from "@/components/admin/bits";
 import { Avatar, PageHeader } from "@/components/crm-ui";
@@ -7,6 +8,8 @@ import { shortMoney } from "@/lib/format";
 import { daysLeft } from "@/lib/plan";
 import { adminText } from "@/lib/admin-text";
 import { planText } from "@/lib/plan-text";
+
+export const metadata: Metadata = { title: adminText.customers.title };
 
 const t = adminText.customers;
 const SHOW: Record<string, { label: string; dot?: string; has: (c: Customer) => boolean }> = {

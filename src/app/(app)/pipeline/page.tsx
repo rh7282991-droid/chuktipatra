@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { PipelineBoard, type BoardDeal } from "@/components/pipeline-board";
 import { DEAL_STAGES } from "@/lib/crm";
 import { getDict } from "@/lib/i18n";
 import { todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "ডিল" };
 
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ stage?: string }> }) {
   const { lang, t } = await getDict();

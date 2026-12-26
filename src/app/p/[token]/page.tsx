@@ -10,9 +10,10 @@ import { getDict } from "@/lib/i18n";
 import { proposalState } from "@/lib/proposals";
 import { findRow } from "@/lib/supabase/admin";
 import type { Proposal } from "@/lib/types";
+import { sharedPage } from "@/lib/seo";
 
 // Keep the private link out of search engines.
-export const metadata: Metadata = { title: "Proposal", robots: { index: false, follow: false } };
+export const metadata: Metadata = sharedPage("Proposal", "Open the link to read the proposal and reply.");
 
 /** The client's view of a proposal: no account needed, the link is the key. */
 export default async function PublicProposalPage({ params }: { params: Promise<{ token: string }> }) {

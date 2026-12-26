@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cancelRequest } from "@/app/actions/plan";
 import { PageHeader } from "@/components/crm-ui";
@@ -8,6 +9,8 @@ import { shortDate, shortMoney } from "@/lib/format";
 import { daysLeft, getPaySettings, getPlans, myAccess, REQUEST_COLUMNS, type PlanRequest } from "@/lib/plan";
 import { planText as t, put } from "@/lib/plan-text";
 import { createClient, getUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "আমার প্যাকেজ" };
 
 const bn = (n: number) => n.toLocaleString("bn-BD");
 

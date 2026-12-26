@@ -14,13 +14,13 @@ interface Call {
   params?: { name?: string; arguments?: { contract_id?: unknown } };
 }
 
-/** Why the package doesn't allow these tool calls, in words Claude can pass on; null when it does. */
+/** Why the package doesn't allow these tool calls, in words the AI can pass on; null when it does. */
 function refusal(a: Access, calls: Call[]): string | null {
   const tools = calls.filter((c) => c?.method === "tools/call");
   if (!tools.length) return null;
   const more = `The freelancer can get or renew a package at ${siteUrl()}/plan.`;
   if (a.state !== "active") return `This Chuktipatra account has no running package. ${more}`;
-  if (!a.features.includes("claude")) return `Using Chuktipatra from Claude is not part of this account's package. ${more}`;
+  if (!a.features.includes("claude")) return `Using Chuktipatra from an AI app (Claude, ChatGPT) is not part of this account's package. ${more}`;
   // An invoice for a contract belongs to a job that is already counted.
   const made = tools.filter(
     (c) => /^create_(contract|proposal|invoice)$/.test(c.params?.name ?? "") && !(c.params?.name === "create_invoice" && c.params.arguments?.contract_id),
@@ -30,17 +30,22 @@ function refusal(a: Access, calls: Call[]): string | null {
 }
 
 /**
- * MCP endpoint (Streamable HTTP, stateless): Claude connects here with
+ * MCP endpoint (Streamable HTTP, stateless): Claude and ChatGPT connect here with an
+ * OAuth token, or with
  * `Authorization: Bearer <api key>` made in Settings. Each request gets its
  * own server bound to the key's owner.
  */
 async function handle(req: Request): Promise<Response> {
   const owner = await ownerFromAuthHeader(req.headers.get("authorization"));
   if (!owner) {
-    // Tells Claude where to start the OAuth "Connect" flow (MCP auth spec).
+    // Tells the app where to start the OAuth "Connect" flow (MCP auth spec).
     const challenge = `Bearer realm="chuktipatra", resource_metadata="${resourceMetadataUrl(originOf(req))}", scope="${SCOPE}"`;
     return Response.json(
-      { jsonrpc: "2.0", error: { code: -32001, message: "Not connected. Connect Chuktipatra in Claude, or use an API key from Settings." }, id: null },
+      {
+        jsonrpc: "2.0",
+        error: { code: -32001, message: "Not connected. Connect Chuktipatra in Claude or ChatGPT, or use an API key from Settings." },
+        id: null,
+      },
       {
         status: 401,
         headers: { "WWW-Authenticate": challenge, "Access-Control-Expose-Headers": "WWW-Authenticate", "Access-Control-Allow-Origin": "*" },

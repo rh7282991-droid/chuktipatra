@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { bn } from "@/components/admin/bits";
 import { PageHeader } from "@/components/crm-ui";
 import { requireAdmin } from "@/lib/admin";
@@ -5,6 +6,8 @@ import { copyPlans, databaseStates } from "@/lib/databases";
 import { adminText } from "@/lib/admin-text";
 import { put } from "@/lib/plan-text";
 import { missingShardSettings } from "@/lib/shards";
+
+export const metadata: Metadata = { title: adminText.databases.title };
 
 const t = adminText.databases;
 

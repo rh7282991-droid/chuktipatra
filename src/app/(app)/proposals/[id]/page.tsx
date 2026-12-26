@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
@@ -18,6 +19,8 @@ import { advanceAmount, proposalState } from "@/lib/proposals";
 import { siteUrl } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
 import type { ContractStatus, Proposal } from "@/lib/types";
+
+export const metadata: Metadata = { title: "প্রপোজাল" };
 
 type Step = { label: string; note: string; done: boolean; skipped?: boolean; href?: string; icon: typeof IconSend };
 

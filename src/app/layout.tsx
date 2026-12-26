@@ -3,7 +3,8 @@ import { Inter, Noto_Sans_Bengali, Noto_Serif_Bengali, Source_Serif_4 } from "ne
 import { ChromeGate } from "@/components/chrome-gate";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { getDict } from "@/lib/i18n";
+import { bn, getDict } from "@/lib/i18n";
+import { googleCode, SITE } from "@/lib/seo";
 import { getUser } from "@/lib/supabase/server";
 import "./globals.css";
 
@@ -40,8 +41,13 @@ const serifDoc = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "Chuktipatra — চুক্তিপত্র",
-  description: "Contracts and e-signatures for Bangladeshi freelancers",
+  metadataBase: new URL(SITE),
+  title: { default: "চুক্তিপত্র (Chuktipatra)", template: "%s | চুক্তিপত্র" },
+  description: bn.tagline,
+  applicationName: "Chuktipatra",
+  verification: { google: googleCode() },
+  // Phone numbers in documents stay as typed, not turned into links by iPhones.
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

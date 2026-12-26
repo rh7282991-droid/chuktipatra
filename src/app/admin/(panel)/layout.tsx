@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminNav } from "@/components/admin/nav";
 import { Logo } from "@/components/logo";
 import { MobileMenu } from "@/components/mobile-menu";
 import { fromAll, requireAdmin } from "@/lib/admin";
 import { getDict } from "@/lib/i18n";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { robots: NO_INDEX };
 
 /** The admin's own area, beside the ordinary app. Each page checks the admin again itself. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { signIn } from "@/app/actions/auth";
 import { AuthForm } from "@/components/auth-form";
 import { GoogleSignIn } from "@/components/google-button";
 import { getDict } from "@/lib/i18n";
+import { publicPage } from "@/lib/seo";
+
+export const metadata: Metadata = publicPage({
+  path: "/login",
+  title: "লগইন | চুক্তিপত্র (Chuktipatra)",
+  description: "আপনার চুক্তিপত্র অ্যাকাউন্টে লগইন করুন। ক্লায়েন্ট, প্রপোজাল, কন্ট্রাক্ট আর ইনভয়েস সব এক জায়গায়।",
+});
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; link?: string }> }) {
   const { t } = await getDict();

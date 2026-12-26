@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { DocBuilder } from "@/components/doc/builder";
 import { getBranding } from "@/lib/branding";
@@ -6,6 +7,9 @@ import { getDict } from "@/lib/i18n";
 import { invoiceRef } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Invoice } from "@/lib/types";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "ইনভয়েসের ডিজাইন", robots: NO_INDEX };
 
 /** Full-width invoice designer (outside the sidebar layout). */
 export default async function InvoiceDesignPage({ params }: { params: Promise<{ id: string }> }) {

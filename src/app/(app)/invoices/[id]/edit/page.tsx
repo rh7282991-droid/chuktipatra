@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { BackLink, PageHeader } from "@/components/crm-ui";
 import { InvoiceForm } from "@/components/invoice/invoice-form";
@@ -6,6 +7,8 @@ import { getDict } from "@/lib/i18n";
 import { invoiceRef } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
 import type { Invoice } from "@/lib/types";
+
+export const metadata: Metadata = { title: "ইনভয়েস এডিট" };
 
 /** Fix an invoice's lines, amounts, dates or client details. */
 export default async function EditInvoicePage({ params }: { params: Promise<{ id: string }> }) {

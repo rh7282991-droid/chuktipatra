@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BackLink, PageHeader } from "@/components/crm-ui";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { InvoiceForm, type PickClientRow, type PickContract } from "@/components/invoice/invoice-form";
@@ -7,6 +8,8 @@ import { getDict } from "@/lib/i18n";
 import { addDays, beforeCharges, todayISO } from "@/lib/invoices";
 import { createClient, getUser } from "@/lib/supabase/server";
 import type { Currency } from "@/lib/types";
+
+export const metadata: Metadata = { title: "নতুন ইনভয়েস" };
 
 export default async function NewInvoicePage({ searchParams }: { searchParams: Promise<{ contract?: string; client?: string }> }) {
   const { t, lang } = await getDict();

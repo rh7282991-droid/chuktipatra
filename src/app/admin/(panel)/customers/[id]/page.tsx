@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setPaused } from "@/app/actions/admin";
 import { bn } from "@/components/admin/bits";
@@ -12,6 +13,8 @@ import { daysLeft, getPlans, REQUEST_COLUMNS, type PlanRequest } from "@/lib/pla
 import { adminText } from "@/lib/admin-text";
 import { planText, put } from "@/lib/plan-text";
 import { shards } from "@/lib/shards";
+
+export const metadata: Metadata = { title: adminText.customers.title };
 
 const t = adminText.customers;
 

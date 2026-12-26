@@ -8,9 +8,10 @@ import { StatusSteps } from "@/components/status-badge";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { getSharedContract } from "@/lib/shared-contract";
+import { sharedPage } from "@/lib/seo";
 
 // Keep the private link out of search engines.
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = sharedPage("Contract", "Open the link to read and sign the contract.");
 
 export default async function SignPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

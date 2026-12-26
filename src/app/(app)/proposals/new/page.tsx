@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { BackLink, PageHeader } from "@/components/crm-ui";
 import type { SavedTemplate } from "@/components/doc/template-picker";
 import { ProposalForm, type PickClient } from "@/components/proposal/proposal-form";
@@ -6,6 +7,8 @@ import { Gated } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
 import { addDays, todayISO } from "@/lib/invoices";
 import { createClient, getUser } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "নতুন প্রপোজাল" };
 
 export default async function NewProposalPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
   const { t, lang } = await getDict();

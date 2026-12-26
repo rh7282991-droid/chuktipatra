@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { NewPasswordForm } from "@/components/password-forms";
 import { getDict } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
+import { NO_INDEX } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "নতুন পাসওয়ার্ড দিন", robots: NO_INDEX };
 
 /** Reached from the emailed link, which signs the user in first. */
 export default async function ResetPasswordPage() {

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { EmptyState, PageHeader } from "@/components/crm-ui";
 import { IconCheckCircle } from "@/components/icons";
 import { StagePanel } from "@/components/stage-panel";
@@ -6,6 +7,8 @@ import type { TaskRow } from "@/components/tasks";
 import { getDict } from "@/lib/i18n";
 import { addDays, todayISO } from "@/lib/invoices";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "কাজ" };
 
 const VIEWS = ["open", "late", "today", "next", "none", "done"] as const;
 type View = (typeof VIEWS)[number];

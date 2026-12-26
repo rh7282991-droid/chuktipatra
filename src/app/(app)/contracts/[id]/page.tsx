@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/crm-ui";
 import { notFound } from "next/navigation";
@@ -18,6 +19,8 @@ import { getDict } from "@/lib/i18n";
 import { signLink } from "@/lib/signing";
 import { createClient } from "@/lib/supabase/server";
 import type { Contract, Signature } from "@/lib/types";
+
+export const metadata: Metadata = { title: "চুক্তি" };
 
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

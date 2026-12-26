@@ -21,7 +21,7 @@ export const planText = {
   features: {
     templates: "নিজের ডিজাইন টেমপ্লেট করে রাখা",
     reminders: "বাকি টাকার রিমাইন্ডার",
-    claude: "Claude AI দিয়ে ডকুমেন্ট বানানো",
+    claude: "Claude বা ChatGPT দিয়ে ডকুমেন্ট বানানো",
   },
   blocked: {
     none: { title: "আগে একটা প্যাকেজ নিন", text: "প্যাকেজ চালু হলেই ক্লায়েন্ট, প্রপোজাল, চুক্তি আর ইনভয়েস বানাতে পারবেন।" },

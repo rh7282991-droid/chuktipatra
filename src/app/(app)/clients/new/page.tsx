@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { ClientForm } from "@/components/client-form";
 import { BackLink, PageHeader } from "@/components/crm-ui";
 import { Gated } from "@/components/plan/gated";
 import { getDict } from "@/lib/i18n";
+
+export const metadata: Metadata = { title: "নতুন ক্লায়েন্ট" };
 
 export default async function NewClientPage() {
   const { t } = await getDict();
