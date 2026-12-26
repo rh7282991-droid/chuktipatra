@@ -13,6 +13,8 @@ const t = adminText.plans;
 export default async function PlansPage() {
   await requireAdmin();
   const [plans, customers] = await Promise.all([getPlans(), getCustomers()]);
+  // The box for it only once the database has a place for it (migration 0018).
+  const clientLimit = plans.some((p) => p.client_limit !== undefined);
   const box = "rounded-2xl border border-line bg-white shadow-paper";
   return (
     <div className="space-y-5">
@@ -31,7 +33,8 @@ export default async function PlansPage() {
             </p>
           </header>
           <div className="p-5 sm:p-6">
-            <PlanForm plan={p} />
+            {p.price === 0 && <p className="mb-5 rounded-xl bg-brand-50 px-4 py-3 text-[15px] text-brand-900">{t.freeHelp}</p>}
+            <PlanForm plan={p} clientLimit={clientLimit} />
           </div>
         </section>
       ))}
@@ -41,7 +44,7 @@ export default async function PlansPage() {
           {t.new}
         </summary>
         <div className="border-t border-line p-5 sm:p-6">
-          <PlanForm key={plans.length} plan={null} />
+          <PlanForm key={plans.length} plan={null} clientLimit={clientLimit} />
         </div>
       </details>
     </div>

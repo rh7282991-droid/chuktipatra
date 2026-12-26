@@ -8,14 +8,28 @@ export const bn = (n: number) => n.toLocaleString("bn-BD");
 /** How a customer's package stands: which one, and how long it still runs. */
 export function AccessLine({ a }: { a: Access }) {
   const left = daysLeft(a.ends_at);
-  const tone = a.admin ? "lead" : a.state === "active" ? (left !== null && left <= 7 ? "wait" : "done") : a.state === "expired" ? "late" : "closed";
+  const tone = a.admin
+    ? "lead"
+    : a.free && a.state === "active"
+      ? "lead"
+      : a.state === "active"
+        ? left !== null && left <= 7
+          ? "wait"
+          : "done"
+        : a.state === "expired"
+          ? "late"
+          : "closed";
   const line =
     a.admin || a.state === "none"
       ? null
       : a.state !== "active"
         ? t.state[a.state]
         : left === null
-          ? t.noEnd
+          ? a.ended
+            ? t.ended.title
+            : a.client_limit != null
+              ? put(t.clientsShort, { used: bn(a.clients ?? 0), limit: bn(a.client_limit) })
+              : t.noEnd
           : left === 0
             ? t.lastDay
             : put(t.daysLeft, { n: bn(left) });

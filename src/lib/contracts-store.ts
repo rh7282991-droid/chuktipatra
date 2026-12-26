@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { findOrCreateClient, logActivity } from "@/lib/crm";
+import { logActivity } from "@/lib/crm";
 import { docPlainText, type Doc } from "@/lib/doc/model";
 import type { Currency } from "@/lib/types";
 
-/** Inserts a draft designed contract (and its client, if new). Used by the
+/** Inserts a draft designed contract for a client already found. Used by the
  *  new-contract form and by the MCP endpoint. */
 export async function insertDesignedContract(
   supabase: SupabaseClient,
@@ -18,9 +18,7 @@ export async function insertDesignedContract(
     doc: Doc;
   },
 ): Promise<{ id: string; clientId: string | null } | { error: string }> {
-  const clientId =
-    input.clientId ?? (await findOrCreateClient(supabase, ownerId, { name: input.clientName, email: input.clientEmail }));
-
+  const { clientId } = input;
   const { data, error } = await supabase
     .from("contracts")
     .insert({

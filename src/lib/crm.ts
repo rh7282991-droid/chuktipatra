@@ -5,47 +5,10 @@ export const CLIENT_STATUSES = ["lead", "active", "past"] as const;
 export const DEAL_STAGES: DealStage[] = ["lead", "proposal", "negotiation", "won", "lost"];
 export const ACTIVITY_KINDS: ActivityKind[] = ["note", "call", "email", "meeting"];
 
-/** Finds the owner's client with this email, or creates one. Returns its id. */
-export async function findOrCreateClient(
-  supabase: SupabaseClient,
-  ownerId: string,
-  client: { name: string; email: string },
-): Promise<string | null> {
-  const email = client.email.trim();
-  if (email) {
-    const { data: existing } = await supabase
-      .from("clients")
-      .select("id")
-      .eq("owner_id", ownerId)
-      .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
-      .limit(1)
-      .maybeSingle();
-    if (existing) return existing.id;
-  }
-  const { data, error } = await supabase
-    .from("clients")
-    .insert({ owner_id: ownerId, name: client.name.trim(), email })
-    .select("id")
-    .single();
-  if (error) {
-    console.error(error);
-    return null;
-  }
-  return data.id;
-}
-
 /** Adds an entry to a client's activity timeline. Never throws. */
-export async function logActivity(
-  supabase: SupabaseClient,
-  ownerId: string,
-  clientId: string | null,
-  kind: ActivityKind,
-  body: string,
-) {
+export async function logActivity(supabase: SupabaseClient, ownerId: string, clientId: string | null, kind: ActivityKind, body: string) {
   if (!clientId) return;
-  const { error } = await supabase
-    .from("activities")
-    .insert({ owner_id: ownerId, client_id: clientId, kind, body: body.slice(0, 5000) });
+  const { error } = await supabase.from("activities").insert({ owner_id: ownerId, client_id: clientId, kind, body: body.slice(0, 5000) });
   if (error) console.error(error);
 }
 
@@ -76,7 +39,9 @@ export function emptyBranding(name = "", email = ""): Branding {
 }
 
 export function str(formData: FormData, key: string, max = 500): string {
-  return String(formData.get(key) ?? "").trim().slice(0, max);
+  return String(formData.get(key) ?? "")
+    .trim()
+    .slice(0, max);
 }
 
 /** Accepts a PNG/JPEG data URL up to ~290 KB of image data. */

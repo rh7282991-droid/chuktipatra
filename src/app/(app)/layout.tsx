@@ -51,6 +51,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const pt = planText;
   const bn = (n: number) => n.toLocaleString("bn-BD");
   const left = daysLeft(access.ends_at);
+  // With no monthly limit, the bar in the menu counts clients instead.
+  const byClient = access.limit === null && access.client_limit != null;
   const full = access.limit !== null && access.used >= access.limit;
   const banner = access.admin
     ? null
@@ -58,11 +60,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ? { ...pt.waiting, tone: "info" as const }
       : access.state !== "active"
         ? { ...pt.blocked[access.state], tone: "warn" as const }
-        : full
-          ? { ...pt.blocked.limit, tone: "warn" as const }
-          : left !== null && left <= 5
-            ? { title: left === 0 ? pt.ending.today : put(pt.ending.title, { n: bn(left) }), text: pt.ending.text, tone: "warn" as const }
-            : null;
+        : access.ended
+          ? { ...pt.ended, tone: "warn" as const }
+          : full
+            ? { ...pt.blocked.limit, tone: "warn" as const }
+            : left !== null && left <= 5
+              ? { title: left === 0 ? pt.ending.today : put(pt.ending.title, { n: bn(left) }), text: pt.ending.text, tone: "warn" as const }
+              : null;
   const toCheck = access.admin ? (await fromAll((db) => db.from("plan_requests").select("id").eq("status", "pending").limit(1000))).length : 0;
 
   const planCard = access.off ? null : access.admin ? (
@@ -84,13 +88,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           : access.state !== "active"
             ? pt.state[access.state]
             : left === null
-              ? pt.state.active
+              ? access.client_limit != null
+                ? put(pt.clientsShort, { used: bn(access.clients ?? 0), limit: bn(access.client_limit) })
+                : pt.state.active
               : left === 0
                 ? pt.lastDay
                 : put(pt.daysLeft, { n: bn(left) })
       }
-      used={access.used}
-      limit={access.state === "active" ? access.limit : null}
+      used={byClient ? (access.clients ?? 0) : access.used}
+      limit={access.state !== "active" ? null : byClient ? access.client_limit! : access.limit}
+      say={byClient ? pt.clients : pt.jobs}
     />
   );
 

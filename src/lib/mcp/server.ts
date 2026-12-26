@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getBranding } from "@/lib/branding";
 import { insertDesignedContract } from "@/lib/contracts-store";
-import { findOrCreateClient, logActivity } from "@/lib/crm";
+import { logActivity } from "@/lib/crm";
+import { documentClient } from "@/lib/document-client";
 import { buildInvoiceTemplate, INVOICE_TEMPLATES } from "@/lib/doc/invoice-templates";
 import { docPlainText, type Doc, type DocKind } from "@/lib/doc/model";
 import { buildProposalTemplate, PROPOSAL_TEMPLATES } from "@/lib/doc/proposal-templates";
@@ -75,7 +76,12 @@ export function createChuktipatraServer(ownerId: string, db: SupabaseClient) {
       clientEmail ||= cl.email;
     }
     if (!clientName) return { error: "Give client_id or client_name." };
-    clientId ??= await findOrCreateClient(db, ownerId, { name: clientName, email: clientEmail });
+    if (!clientId) {
+      const found = await documentClient(db, ownerId, { name: clientName, email: clientEmail });
+      if (found.error !== undefined)
+        return { error: "This account's package has no room for another client. Use one from list_clients, or the freelancer can get a bigger package." };
+      clientId = found.id;
+    }
     return { clientId, clientName, clientEmail };
   }
 

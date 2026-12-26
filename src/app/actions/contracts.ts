@@ -7,7 +7,8 @@ import { signAndSendContract } from "@/lib/contract-send";
 import { insertDesignedContract } from "@/lib/contracts-store";
 import { getBranding } from "@/lib/branding";
 import { buildTemplate, isTemplateId } from "@/lib/doc/templates";
-import { findOrCreateClient, logActivity } from "@/lib/crm";
+import { logActivity } from "@/lib/crm";
+import { documentClient } from "@/lib/document-client";
 import { countBlanks, docPlainText, emptyDoc } from "@/lib/doc/model";
 import { applyLook } from "@/lib/doc/restyle";
 import { parseDoc, validateDoc } from "@/lib/doc/schema";
@@ -84,7 +85,11 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
     const { data: own } = await supabase.from("clients").select("id").eq("id", picked).maybeSingle();
     clientId = own?.id ?? null;
   }
-  clientId ??= await findOrCreateClient(supabase, user.id, { name: f.client_name, email: f.client_email });
+  if (!clientId) {
+    const found = await documentClient(supabase, user.id, { name: f.client_name, email: f.client_email });
+    if (found.error !== undefined) return { error: found.error };
+    clientId = found.id;
+  }
 
   const row: Record<string, unknown> = {
     owner_id: user.id,
@@ -185,6 +190,12 @@ export async function createDesignedContract(_prev: FormState, formData: FormDat
       doc = applyLook(built, { theme: String(formData.get("theme") ?? ""), fonts: String(formData.get("fonts") ?? "") });
       finished = countBlanks(doc) === 0;
     }
+  }
+
+  if (!clientId) {
+    const found = await documentClient(supabase, user.id, { name: clientName, email: clientEmail });
+    if (found.error !== undefined) return { error: found.error };
+    clientId = found.id;
   }
 
   const result = await insertDesignedContract(supabase, user.id, {

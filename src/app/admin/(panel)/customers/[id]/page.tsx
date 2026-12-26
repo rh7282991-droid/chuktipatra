@@ -31,6 +31,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   if (!c) notFound();
   const a = c.access;
   const left = daysLeft(a.ends_at);
+  // Nobody gave them this one, so the form starts from the first package that is sold.
+  const onFree = Boolean(a.free && a.state === "active");
   const requests = (req ?? []) as PlanRequest[];
   const events = (ev ?? []) as { id: string; body: string; created_at: string }[];
   const date = (d: string | null) => (d ? shortDate(d, "bn-BD") : t.never);
@@ -59,7 +61,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   ? planText.state[a.state]
                   : a.ends_at
                     ? `${left === 0 ? planText.lastDay : put(planText.daysLeft, { n: bn(left!) })}, ${put(planText.until, { date: date(a.ends_at) })}`
-                    : planText.noEnd}
+                    : a.ended
+                      ? planText.ended.title
+                      : planText.noEnd}
             </p>
           </div>
         </div>
@@ -97,8 +101,17 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           ) : (
             <SubscriptionForm
               id={id}
-              plans={plans.map((p) => ({ id: p.id, name: p.name, features: p.features }))}
-              now={{ plan: a.plan_id, endsOn: a.ends_at ? dhakaDate(a.ends_at) : "", extraJobs: c.extra_jobs ?? 0, extraFeatures: c.extra_features ?? [] }}
+              plans={(onFree ? [...plans].sort((x, y) => Number(!x.price) - Number(!y.price)) : plans).map((p) => ({
+                id: p.id,
+                name: p.name,
+                features: p.features,
+              }))}
+              now={{
+                plan: onFree ? null : a.plan_id,
+                endsOn: a.ends_at ? dhakaDate(a.ends_at) : "",
+                extraJobs: onFree ? 0 : (c.extra_jobs ?? 0),
+                extraFeatures: onFree ? [] : (c.extra_features ?? []),
+              }}
               today={todayISO()}
             />
           )}

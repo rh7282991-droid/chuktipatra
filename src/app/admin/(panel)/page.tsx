@@ -27,7 +27,8 @@ export default async function AdminHome() {
   ]);
   const waiting = pending.length;
   const people = customers.filter((c) => !c.access.admin);
-  const active = people.filter((c) => c.access.state === "active");
+  const running = people.filter((c) => c.access.state === "active");
+  const active = running.filter((c) => !c.access.free);
   const ending = active.filter((c) => (daysLeft(c.access.ends_at) ?? 99) <= 7).sort((a, b) => a.access.ends_at!.localeCompare(b.access.ends_at!));
 
   const points: MonthPoint[] = months.map((m) => ({
@@ -36,17 +37,17 @@ export default async function AdminHome() {
     value: paid.filter((r) => dhakaDate(r.reviewed_at).startsWith(m.slice(0, 7))).reduce((s, r) => s + Number(r.amount), 0),
   }));
 
-  const rest = people.length - active.length;
+  const rest = people.length - running.length;
   const split = [
     ...plans
-      .map((p, i) => ({ p, dot: DOTS[i % DOTS.length], n: active.filter((c) => c.access.plan_id === p.id).length }))
+      .map((p, i) => ({ p, dot: DOTS[i % DOTS.length], n: running.filter((c) => c.access.plan_id === p.id).length }))
       .filter((x) => x.p.active || x.n)
       .map(({ p, dot, n }) => ({
         key: p.id,
-        href: `/admin/customers?show=active`,
+        href: `/admin/customers?show=${p.price ? "active" : "free"}`,
         label: p.name,
         count: n,
-        money: `${shortMoney(p.price * n, "BDT")} ${planText.buy.perMonth}`,
+        money: p.price ? `${shortMoney(p.price * n, "BDT")} ${planText.buy.perMonth}` : "",
         dot,
       })),
     { key: "none", href: "/admin/customers?show=none", label: planText.none, count: rest, money: "", dot: "bg-slate-300" },

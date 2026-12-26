@@ -42,7 +42,7 @@ export async function requestPlan(_prev: PlanState, formData: FormData): Promise
   const { supabase, user } = await requireUser();
   const [plans, pay] = await Promise.all([getPlans(), getPaySettings()]);
 
-  const plan = plans.find((p) => p.id === str(formData, "plan", 40) && p.active);
+  const plan = plans.find((p) => p.id === str(formData, "plan", 40) && p.active && p.price > 0);
   const months = Number(formData.get("months"));
   const method = pay.methods.find((m) => m.name === str(formData, "method", 60));
   if (!plan || !method || ![1, 3, 6, 12].includes(months)) return { error: e.invalid };

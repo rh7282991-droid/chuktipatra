@@ -11,8 +11,9 @@ import { planText } from "@/lib/plan-text";
 const t = adminText.customers;
 const SHOW: Record<string, { label: string; dot?: string; has: (c: Customer) => boolean }> = {
   all: { label: t.all, has: () => true },
-  active: { label: planText.state.active, dot: "bg-brand-500", has: (c) => c.access.state === "active" && !c.access.admin },
+  active: { label: planText.state.active, dot: "bg-brand-500", has: (c) => c.access.state === "active" && !c.access.admin && !c.access.free },
   ending: { label: t.ending, dot: "bg-amber-500", has: (c) => c.access.state === "active" && (daysLeft(c.access.ends_at) ?? 99) <= 7 },
+  free: { label: planText.free, dot: "bg-sky-500", has: (c) => c.access.state === "active" && Boolean(c.access.free) },
   none: { label: planText.none, dot: "bg-slate-400", has: (c) => c.access.state !== "active" },
 };
 

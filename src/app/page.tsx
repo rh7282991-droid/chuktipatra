@@ -18,8 +18,15 @@ export default async function Home() {
   const saved = (await getPlans()).filter((p) => p.active);
   // The prices the admin has set; the written ones only until the database has any.
   const plans = saved.length
-    ? saved.map((p) => ({ id: p.id, name: p.name, who: p.tagline, price: `৳${p.price.toLocaleString("bn-BD")}`, items: p.points }))
-    : (["starter", "business"] as const).map((id) => ({ id, ...L.plans[id] }));
+    ? saved.map((p) => ({
+        id: p.id,
+        name: p.name,
+        who: p.tagline,
+        price: `৳${p.price.toLocaleString("bn-BD")}`,
+        free: !p.price,
+        items: p.points,
+      }))
+    : (["starter", "business"] as const).map((id) => ({ id, free: false, ...L.plans[id] }));
 
   return (
     <>
@@ -52,7 +59,7 @@ export default async function Home() {
             >
               {L.start}
             </Link>
-            <p className="mt-4 text-white/70">{L.from}</p>
+            <p className="mt-4 text-white/70">{plans.some((p) => p.free) ? L.fromFree : L.from}</p>
           </div>
 
           {/* The chat every freelancer knows */}
@@ -83,12 +90,17 @@ export default async function Home() {
             {plans.map((plan, i) => {
               const dark = i === plans.length - 1;
               return (
-                <div key={plan.id} className={`flex flex-col p-7 sm:p-11 ${dark ? "bg-brand-800 text-white" : "bg-white text-ink"}`}>
+                <div
+                  key={plan.id}
+                  className={`flex flex-col p-7 sm:p-11 ${dark ? "bg-brand-800 text-white" : "bg-white text-ink"} ${i > 0 && !dark ? "border-line max-md:border-t md:border-l" : ""}`}
+                >
                   <h3 className="text-2xl font-bold">{plan.name}</h3>
-                  <p className={`mt-1 text-lg leading-relaxed ${dark ? "text-brand-100" : "text-slate-600"}`}>{plan.who}</p>
+                  <p className={`mt-1 text-lg leading-relaxed ${plans.length > 2 ? "lg:min-h-[2lh]" : ""} ${dark ? "text-brand-100" : "text-slate-600"}`}>
+                    {plan.who}
+                  </p>
                   <p className="mt-7 flex items-baseline gap-3">
-                    <span className={`${serif} text-6xl sm:text-7xl`}>{plan.price}</span>
-                    <span className={`text-lg ${dark ? "text-brand-100" : "text-slate-600"}`}>{L.plans.month}</span>
+                    <span className={`${serif} text-6xl ${plans.length > 2 ? "" : "sm:text-7xl"}`}>{plan.price}</span>
+                    {!plan.free && <span className={`text-lg ${dark ? "text-brand-100" : "text-slate-600"}`}>{L.plans.month}</span>}
                   </p>
                   <ul className="mt-8 mb-10 space-y-3 text-lg">
                     {plan.items.map((x) => (
@@ -99,12 +111,12 @@ export default async function Home() {
                     ))}
                   </ul>
                   <Link
-                    href={`/signup?next=${encodeURIComponent(`/plan?plan=${plan.id}`)}`}
+                    href={plan.free ? "/signup" : `/signup?next=${encodeURIComponent(`/plan?plan=${plan.id}`)}`}
                     className={`mt-auto block rounded-xl py-4 text-center text-lg font-bold transition-colors ${
                       dark ? "bg-white text-brand-900 hover:bg-brand-100" : "bg-brand-700 text-white hover:bg-brand-800"
                     }`}
                   >
-                    {plan.name} {L.plans.take}
+                    {plan.free ? L.plans.takeFree : `${plan.name} ${L.plans.take}`}
                   </Link>
                 </div>
               );

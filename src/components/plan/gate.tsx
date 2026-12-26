@@ -50,7 +50,7 @@ export function PlanBanner({ title, text, tone }: { title: string; text: string;
 }
 
 /** The package in the menu: its name, how long it runs, how much of it is used. */
-export function PlanCard({ name, line, used, limit }: { name: string; line: ReactNode; used: number; limit: number | null }) {
+export function PlanCard({ name, line, used, limit, say }: { name: string; line: ReactNode; used: number; limit: number | null; say: string }) {
   const on = usePathname() === "/plan";
   return (
     <Link
@@ -63,7 +63,11 @@ export function PlanCard({ name, line, used, limit }: { name: string; line: Reac
         <span className="shrink-0 text-xs text-slate-600">{line}</span>
       </span>
       {limit !== null && limit > 0 && (
-        <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={put(t.jobs, { used, limit })}>
+        <span
+          className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-200"
+          role="img"
+          aria-label={put(say, { used: used.toLocaleString("bn-BD"), limit: limit.toLocaleString("bn-BD") })}
+        >
           <span
             className={`block h-full rounded-full ${used >= limit ? "bg-seal-500" : "bg-brand-600"}`}
             style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}

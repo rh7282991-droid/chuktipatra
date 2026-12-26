@@ -25,10 +25,13 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const requests = (data ?? []) as PlanRequest[];
   const waiting = requests.find((r) => r.status === "pending");
   const past = requests.filter((r) => r.status !== "pending");
-  const plans = allPlans.filter((p) => p.active);
+  const plans = allPlans.filter((p) => p.active && p.price > 0);
   const wanted = [sp.plan, access.plan_id].find((id) => plans.some((p) => p.id === id)) ?? plans.at(-1)?.id;
   const left = daysLeft(access.ends_at);
   const running = access.state === "active";
+  // What fills up: jobs in a month, or, without such a limit, clients.
+  const byClient = access.limit === null && access.client_limit != null;
+  const [used, limit] = byClient ? [access.clients ?? 0, access.client_limit!] : [access.used, access.limit];
 
   return (
     <div className="space-y-6">
@@ -45,26 +48,28 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 ? t.blocked.none.text
                 : !running
                   ? t.blocked[access.state as "expired" | "paused"].text
-                  : access.ends_at
-                    ? `${left === 0 ? t.lastDay : put(t.daysLeft, { n: bn(left!) })}, ${put(t.until, { date: shortDate(access.ends_at, "bn-BD") })}`
-                    : t.noEnd}
+                  : access.ended
+                    ? `${t.ended.title}। ${t.ended.text}`
+                    : access.ends_at
+                      ? `${left === 0 ? t.lastDay : put(t.daysLeft, { n: bn(left!) })}, ${put(t.until, { date: shortDate(access.ends_at, "bn-BD") })}`
+                      : t.noEnd}
             </p>
           </div>
           <div className="flex flex-col justify-center bg-brand-900 p-6 sm:p-7">
-            {access.limit !== null && access.limit > 0 ? (
+            {limit !== null && limit > 0 ? (
               <>
-                <p className="text-[15px]">{put(t.jobs, { used: bn(access.used), limit: bn(access.limit) })}</p>
+                <p className="text-[15px]">{put(byClient ? t.clients : t.jobs, { used: bn(used), limit: bn(limit) })}</p>
                 <span className="mt-3 block h-2.5 overflow-hidden rounded-full bg-white/15">
                   <span
-                    className={`block h-full rounded-full ${access.used >= access.limit ? "bg-seal-500" : "bg-brand-300"}`}
-                    style={{ width: `${Math.min(100, (access.used / access.limit) * 100)}%` }}
+                    className={`block h-full rounded-full ${used >= limit ? "bg-seal-500" : "bg-brand-300"}`}
+                    style={{ width: `${Math.min(100, (used / limit) * 100)}%` }}
                   />
                 </span>
               </>
             ) : (
-              access.limit === null && <p className="text-[15px]">{access.admin ? t.noLimit : put(t.jobsFree, { used: bn(access.used) })}</p>
+              limit === null && <p className="text-[15px]">{access.admin ? t.noLimit : put(t.jobsFree, { used: bn(access.used) })}</p>
             )}
-            <p className="mt-3 text-sm text-pretty text-brand-100">{t.jobHelp}</p>
+            <p className="mt-3 text-sm text-pretty text-brand-100">{byClient ? t.clientHelp : t.jobHelp}</p>
           </div>
         </section>
       )}

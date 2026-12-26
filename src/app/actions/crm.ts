@@ -43,7 +43,7 @@ function clientFields(formData: FormData) {
 export async function createClientRecord(_prev: CrmState, formData: FormData): Promise<CrmState> {
   const { t } = await getDict();
   const { supabase, user } = await requireUser();
-  const blocked = await planError("any");
+  const blocked = await planError("client");
   if (blocked) return { error: blocked };
   const fields = clientFields(formData);
   if (!fields.name) return { error: t.errors.required };

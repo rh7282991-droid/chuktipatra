@@ -9,7 +9,7 @@ export default async function NewClientPage() {
     <div className="max-w-3xl space-y-5">
       <BackLink href="/clients">{t.crm.clients.title}</BackLink>
       <PageHeader title={t.crm.clients.newClient} />
-      <Gated need="any">
+      <Gated need="client">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-paper sm:p-7">
           <ClientForm t={t.crm} />
         </div>

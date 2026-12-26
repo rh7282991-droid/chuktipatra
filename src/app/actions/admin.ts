@@ -136,8 +136,15 @@ export async function setPaused(ownerId: string, paused: boolean) {
   const home = await homeOfCustomer(ownerId);
   if (!home) return;
   const { db } = home;
-  const { error } = await db.from("subscriptions").update({ paused, updated_at: new Date().toISOString() }).eq("owner_id", ownerId);
+  const { data, error } = await db.from("subscriptions").update({ paused, updated_at: new Date().toISOString() }).eq("owner_id", ownerId).select("owner_id");
   if (error) throw new Error(error.message);
+  if (paused && !data.length) {
+    // On the free package by itself: it needs a line of its own to be paused.
+    const [customer] = await getCustomers(ownerId);
+    if (!customer?.access.plan_id) return;
+    const { error: addError } = await db.from("subscriptions").insert({ owner_id: ownerId, plan_id: customer.access.plan_id, paused: true });
+    if (addError) throw new Error(addError.message);
+  }
   await log(db, ownerId, paused ? ev.paused : ev.resumed);
   revalidatePath("/", "layout");
 }
@@ -166,11 +173,16 @@ export async function savePlan(id: string | null, _prev: PlanState, formData: Fo
   if (!name || !str(formData, "price", 10) || !Number.isInteger(price) || price < 0 || price > 10_000_000) return { error: e.invalid };
   if (limit !== null && (!Number.isInteger(limit) || limit < 1)) return { error: e.invalid };
 
+  const clientsText = str(formData, "client_limit", 6);
+  const clientLimit = clientsText ? Number(clientsText) : null;
+  if (clientLimit !== null && (!Number.isInteger(clientLimit) || clientLimit < 1)) return { error: e.invalid };
+
   const fields = {
     name,
     tagline: str(formData, "tagline", 200),
     price,
     job_limit: limit,
+    ...(formData.has("client_limit") ? { client_limit: clientLimit } : {}),
     features: FEATURES.filter((f) => formData.getAll("features").includes(f)),
     points: str(formData, "points", 2000)
       .split("\n")

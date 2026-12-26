@@ -14,6 +14,8 @@ export interface Plan {
   price: number;
   /** New jobs a month; null = no limit. */
   job_limit: number | null;
+  /** Clients in all; null = no limit. Missing until migration 0018 has been run. */
+  client_limit?: number | null;
   features: Feature[];
   /** What the price list says, a line each. */
   points: string[];
@@ -31,6 +33,13 @@ export interface Access {
   limit: number | null;
   used: number;
   features: Feature[];
+  /** These four are missing until migration 0018 has been run. */
+  client_limit?: number | null;
+  clients?: number;
+  /** On the free package. */
+  free?: boolean;
+  /** The package they had has run out, so they are back on the free one. */
+  ended?: boolean;
   /** Packages are not set up in this database yet (migration 0015). */
   off?: boolean;
 }
@@ -84,14 +93,15 @@ export const myAccess = cache(async (): Promise<Access> => {
   return user ? getAccess(await createClient(), user.id) : { ...OPEN, state: "none", limit: 0, features: [] };
 });
 
-/** "job": one more contract, proposal or invoice. "any": just a running package. */
-export type Need = "job" | "any" | Feature;
+/** "job": one more contract, proposal or invoice. "client": one more client. "any": just a running package. */
+export type Need = "job" | "client" | "any" | Feature;
 export type Blocked = keyof typeof planText.blocked;
 
 export function blockedBy(a: Access, need: Need): Blocked | null {
   if (a.state !== "active") return a.state;
   if (need === "any") return null;
   if (need === "job") return a.limit !== null && a.used >= a.limit ? "limit" : null;
+  if (need === "client") return a.client_limit != null && (a.clients ?? 0) >= a.client_limit ? "clients" : null;
   return a.features.includes(need) ? null : "feature";
 }
 

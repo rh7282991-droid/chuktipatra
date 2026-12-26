@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getBranding } from "@/lib/branding";
 import { signAndSendContract } from "@/lib/contract-send";
 import { insertDesignedContract } from "@/lib/contracts-store";
-import { findOrCreateClient, logActivity, str } from "@/lib/crm";
+import { logActivity, str } from "@/lib/crm";
+import { documentClient } from "@/lib/document-client";
 import { buildProposalTemplate, isProposalTemplateId } from "@/lib/doc/proposal-templates";
 import { emptyDoc, type Doc } from "@/lib/doc/model";
 import { applyLook } from "@/lib/doc/restyle";
@@ -127,7 +128,11 @@ export async function createProposal(_prev: ProposalFormState, formData: FormDat
     contractDoc = emptyDoc("contract");
   }
 
-  clientId ??= await findOrCreateClient(supabase, user.id, { name: clientName, email: clientEmail });
+  if (!clientId) {
+    const found = await documentClient(supabase, user.id, { name: clientName, email: clientEmail });
+    if (found.error !== undefined) return { error: found.error };
+    clientId = found.id;
+  }
 
   let contractId: string | null = null;
   if (contractDoc) {

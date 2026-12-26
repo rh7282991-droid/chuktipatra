@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { findOrCreateClient, logActivity, str } from "@/lib/crm";
+import { logActivity, str } from "@/lib/crm";
+import { documentClient } from "@/lib/document-client";
 import { formatMoney } from "@/lib/format";
 import { getDict } from "@/lib/i18n";
 import { balance, cleanCharges, cleanItems, invoiceRef, isIsoDate, todayISO } from "@/lib/invoices";
@@ -179,7 +180,11 @@ export async function createInvoice(_prev: InvoiceFormState, formData: FormData)
     doc = emptyDoc("invoice");
   }
 
-  clientId ??= await findOrCreateClient(supabase, user.id, { name: clientName, email: clientEmail });
+  if (!clientId) {
+    const found = await documentClient(supabase, user.id, { name: clientName, email: clientEmail });
+    if (found.error !== undefined) return { error: found.error };
+    clientId = found.id;
+  }
 
   const row = {
     doc,
